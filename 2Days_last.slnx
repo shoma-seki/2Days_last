@@ -8,8 +8,9 @@
   <Project Path="HammerGame.Integration.csproj" />
   <Project Path="HammerGame.Player.Editor.csproj" />
   <Project Path="HammerGame.Camera.Editor.csproj" />
-  <Project Path="HammerGame.Camera.csproj" />
   <Project Path="HammerGame.Integration.Editor.csproj" />
+  <Project Path="HammerGame.Camera.csproj" />
   <Project Path="HammerGame.Stage.Editor.csproj" />
+  <Project Path="HammerGame.Integration.EditModeTests.csproj" />
   <Project Path="HammerGame.Core.EditModeTests.csproj" />
 </Solution>

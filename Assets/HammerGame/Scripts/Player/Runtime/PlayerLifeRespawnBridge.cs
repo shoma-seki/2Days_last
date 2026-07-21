@@ -8,19 +8,26 @@ namespace HammerGame.Player
 {
     public sealed class PlayerLifeRespawnBridge : MonoBehaviour
     {
-        [SerializeField] private StageRuntimeState stageState;
-        [SerializeField] private RespawnSettings respawnSettings = new RespawnSettings();
-        [SerializeField] private PlayerDeathEventChannel deathEvents;
-        [SerializeField] private RespawnEventChannel respawnEvents;
+        [Header("死亡・リスポーン設定")]
+        [SerializeField, Tooltip("現在のステージIDを共有するランタイム状態アセットです。")]
+        private StageRuntimeState stageState;
+        [SerializeField, Tooltip("死亡してから再開するまでの待ち時間と、チェックポイントを使用するかを設定します。")]
+        private RespawnSettings respawnSettings = new RespawnSettings();
+        [SerializeField, Tooltip("プレイヤー死亡をステージなどへ通知するイベントアセットです。")]
+        private PlayerDeathEventChannel deathEvents;
+        [SerializeField, Tooltip("リスポーン要求をカメラやステージへ通知するイベントアセットです。")]
+        private RespawnEventChannel respawnEvents;
 
         private LifeState lifeState;
         private RespawnService respawnService;
+        private HammerOrbitThrowController hammerController;
 
         public ILifeCycle LifeCycle => lifeState;
         public IRespawnService RespawnService => respawnService;
 
         private void Awake()
         {
+            hammerController = GetComponent<HammerOrbitThrowController>();
             EnsureInitialized();
         }
 
@@ -85,6 +92,7 @@ namespace HammerGame.Player
 
         private void OnDied(DeathContext context)
         {
+            hammerController?.ResetAfterDeath();
             deathEvents?.Raise(context);
             SynchronizeStage();
             var request = respawnService.RequestRespawn();

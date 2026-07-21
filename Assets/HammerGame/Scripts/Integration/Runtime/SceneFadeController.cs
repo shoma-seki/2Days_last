@@ -6,8 +6,11 @@ namespace HammerGame.Integration
 {
     public sealed class SceneFadeController : MonoBehaviour
     {
-        [SerializeField] private CanvasGroup fadeCanvasGroup;
-        [SerializeField, Min(0f)] private float fadeSeconds = 0.35f;
+        [Header("画面フェード")]
+        [SerializeField, Tooltip("透明度と入力ブロックを制御するCanvas Groupです。")]
+        private CanvasGroup fadeCanvasGroup;
+        [SerializeField, Min(0f), Tooltip("フェードイン・フェードアウトにかける時間（秒）です。")]
+        private float fadeSeconds = 0.35f;
 
         private bool transitioning;
 

@@ -1,0 +1,243 @@
+using System.Collections.Generic;
+using HammerGame.Player;
+using UnityEngine;
+
+namespace HammerGame.Stage.Enemies
+{
+    [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(EnemyHealthReceiver))]
+    public sealed class EnemyBrain2D : MonoBehaviour
+    {
+        [Header("標的")]
+        [SerializeField, Tooltip("追跡する対象です。未設定の場合はシーン内のPlayerを自動検索します。")]
+        private Transform target;
+        [SerializeField, Min(0f), Tooltip("この距離以内にPlayerが入ると追跡を開始します。")]
+        private float pursuitRange = 10f;
+        [SerializeField, Min(0f), Tooltip("この距離以内にPlayerが入ると移動を止めて攻撃します。")]
+        private float attackRange = 1.5f;
+
+        [Header("移動・経路探索")]
+        [SerializeField, Min(0f), Tooltip("敵の移動速度です。")]
+        private float movementSpeed = 3f;
+        [SerializeField, Tooltip("経路探索で通行できない障害物として扱うレイヤーです。")]
+        private LayerMask obstacleLayers = ~0;
+        [SerializeField, Min(0.1f), Tooltip("経路探索グリッドの1マスの大きさです。小さいほど細かく探索しますが計算量が増えます。")]
+        private float pathCellSize = 0.75f;
+        [SerializeField, Min(0.05f), Tooltip("各経路点が障害物と重なっていないか調べる半径です。")]
+        private float obstacleProbeRadius = 0.3f;
+        [SerializeField, Min(8), Tooltip("1回の経路探索で調べる最大ノード数です。到達できない場合は増やします。")]
+        private int maximumVisitedNodes = 384;
+        [SerializeField, Min(0.05f), Tooltip("障害物を避ける経路を再計算する間隔（秒）です。")]
+        private float repathInterval = 0.3f;
+
+        [Header("攻撃")]
+        [SerializeField, Tooltip("実際の攻撃を担当するEnemy Attack 2Dです。未設定の場合は同じオブジェクトから取得します。")]
+        private EnemyAttack2D attack;
+        [SerializeField, Min(0f), Tooltip("攻撃してから次に攻撃できるまでの待ち時間（秒）です。")]
+        private float attackCooldown = 1.25f;
+
+        private readonly Collider2D[] obstacleBuffer = new Collider2D[16];
+        private readonly List<Vector2> path = new List<Vector2>();
+        private Rigidbody2D body;
+        private PlayerLifeRespawnBridge playerLife;
+        private float nextPathTime;
+        private float nextAttackTime;
+        private int pathIndex;
+        private Vector2 facingDirection = Vector2.right;
+
+        public Transform Target => target;
+        public Vector2 FacingDirection => facingDirection;
+
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.gravityScale = 0f;
+            body.freezeRotation = true;
+            attack = attack != null ? attack : GetComponent<EnemyAttack2D>();
+            ResolveTarget();
+        }
+
+        private void FixedUpdate()
+        {
+            if (!ResolveTarget())
+            {
+                return;
+            }
+
+            var toTarget = (Vector2)target.position - body.position;
+            var distance = toTarget.magnitude;
+            if (distance > pursuitRange)
+            {
+                path.Clear();
+                return;
+            }
+
+            if (toTarget.sqrMagnitude > 0.0001f)
+            {
+                Face(toTarget.normalized);
+            }
+
+            if (distance <= attackRange)
+            {
+                path.Clear();
+                TryAttack();
+                return;
+            }
+
+            FollowTarget();
+        }
+
+        public void SetTarget(Transform newTarget)
+        {
+            target = newTarget;
+            playerLife = target != null ? target.GetComponentInParent<PlayerLifeRespawnBridge>() : null;
+            path.Clear();
+        }
+
+        private bool ResolveTarget()
+        {
+            if (target != null)
+            {
+                playerLife = playerLife != null ? playerLife : target.GetComponentInParent<PlayerLifeRespawnBridge>();
+                return playerLife != null;
+            }
+
+            playerLife = FindFirstObjectByType<PlayerLifeRespawnBridge>();
+            target = playerLife != null ? playerLife.transform : null;
+            return target != null;
+        }
+
+        private void FollowTarget()
+        {
+            if (HasClearPath(body.position, target.position))
+            {
+                path.Clear();
+                MoveTowards(target.position);
+                return;
+            }
+
+            if (Time.time >= nextPathTime)
+            {
+                nextPathTime = Time.time + repathInterval;
+                path.Clear();
+                path.AddRange(GridPathfinder2D.FindPath(
+                    body.position,
+                    target.position,
+                    pathCellSize,
+                    maximumVisitedNodes,
+                    IsBlocked));
+                pathIndex = 0;
+            }
+
+            while (pathIndex < path.Count && Vector2.Distance(body.position, path[pathIndex]) <= pathCellSize * 0.35f)
+            {
+                pathIndex++;
+            }
+
+            if (pathIndex < path.Count)
+            {
+                MoveTowards(path[pathIndex]);
+            }
+        }
+
+        private void MoveTowards(Vector2 point)
+        {
+            var direction = point - body.position;
+            if (direction.sqrMagnitude <= 0.0001f)
+            {
+                return;
+            }
+
+            direction.Normalize();
+            Face(direction);
+            body.MovePosition(body.position + direction * (movementSpeed * Time.fixedDeltaTime));
+        }
+
+        private void Face(Vector2 direction)
+        {
+            facingDirection = direction;
+            var scale = transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * (direction.x < 0f ? -1f : 1f);
+            transform.localScale = scale;
+        }
+
+        private void TryAttack()
+        {
+            if (attack == null || Time.time < nextAttackTime)
+            {
+                return;
+            }
+
+            if (attack.TryAttack(target, playerLife, facingDirection))
+            {
+                nextAttackTime = Time.time + attackCooldown;
+            }
+        }
+
+        private bool HasClearPath(Vector2 from, Vector2 to)
+        {
+            var direction = to - from;
+            var distance = direction.magnitude;
+            if (distance <= 0.001f)
+            {
+                return true;
+            }
+
+            var hits = Physics2D.CircleCastAll(from, obstacleProbeRadius, direction / distance, distance, obstacleLayers);
+            foreach (var hit in hits)
+            {
+                if (IsRelevantObstacle(hit.collider))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool IsBlocked(Vector2 point)
+        {
+            var filter = new ContactFilter2D();
+            filter.SetLayerMask(obstacleLayers);
+            filter.useTriggers = true;
+            var count = Physics2D.OverlapCircle(point, obstacleProbeRadius, filter, obstacleBuffer);
+            for (var i = 0; i < count; i++)
+            {
+                if (IsRelevantObstacle(obstacleBuffer[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsRelevantObstacle(Collider2D candidate)
+        {
+            if (candidate == null || candidate.isTrigger || candidate.transform.IsChildOf(transform) ||
+                transform.IsChildOf(candidate.transform))
+            {
+                return false;
+            }
+
+            if (target != null && (candidate.transform.IsChildOf(target) || target.IsChildOf(candidate.transform)))
+            {
+                return false;
+            }
+
+            return candidate.GetComponentInParent<EnemyBrain2D>() == null;
+        }
+
+        private void OnValidate()
+        {
+            pursuitRange = Mathf.Max(0f, pursuitRange);
+            attackRange = Mathf.Clamp(attackRange, 0f, pursuitRange);
+            movementSpeed = Mathf.Max(0f, movementSpeed);
+            pathCellSize = Mathf.Max(0.1f, pathCellSize);
+            obstacleProbeRadius = Mathf.Max(0.05f, obstacleProbeRadius);
+            maximumVisitedNodes = Mathf.Max(8, maximumVisitedNodes);
+            repathInterval = Mathf.Max(0.05f, repathInterval);
+            attackCooldown = Mathf.Max(0f, attackCooldown);
+        }
+    }
+}

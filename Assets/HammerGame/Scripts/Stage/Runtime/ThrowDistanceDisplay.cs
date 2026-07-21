@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using HammerGame.Core.Events;
 using HammerGame.Core.Flow;
@@ -8,17 +9,27 @@ namespace HammerGame.Stage
 {
     public sealed class ThrowDistanceDisplay : MonoBehaviour
     {
-        [SerializeField] private HammerThrowEventChannel throwEvents;
-        [SerializeField] private Text distanceText;
-        [SerializeField] private string prefix = "DIST ";
-        [SerializeField] private string suffix = " m";
-        [SerializeField] private string numberFormat = "0.0";
-        [SerializeField] private bool trackSourceWhileFlying = true;
+        [Header("投擲距離表示")]
+        [SerializeField, Tooltip("距離表示に使用するハンマー投擲イベントです。")]
+        private HammerThrowEventChannel throwEvents;
+        [SerializeField, Tooltip("投擲距離を表示するTextです。")]
+        private Text distanceText;
+        [SerializeField, Tooltip("距離数値の前に表示する文字列です。")]
+        private string prefix = "DIST ";
+        [SerializeField, Tooltip("距離数値の後に表示する単位などの文字列です。")]
+        private string suffix = " m";
+        [SerializeField, Tooltip("数値の表示形式です。例：0.0は小数第1位まで表示します。")]
+        private string numberFormat = "0.0";
+        [SerializeField, Tooltip("有効にすると、飛行中のハンマー位置から実際の移動距離を更新します。")]
+        private bool trackSourceWhileFlying = true;
+        [SerializeField, Min(0f), Tooltip("着弾後に飛距離を表示し続ける秒数です。")]
+        private float hideDelayAfterImpact = 0.5f;
 
         private readonly Dictionary<GameObject, Vector2> origins = new Dictionary<GameObject, Vector2>();
         private GameObject trackedSource;
         private Vector2 trackedOrigin;
         private float displayedDistance;
+        private Coroutine hideRoutine;
 
         public float DisplayedDistance => displayedDistance;
 
@@ -28,7 +39,7 @@ namespace HammerGame.Stage
             {
                 throwEvents.Raised += OnThrow;
             }
-            RefreshText();
+            SetVisible(false);
         }
 
         private void OnDisable()
@@ -37,6 +48,32 @@ namespace HammerGame.Stage
             {
                 throwEvents.Raised -= OnThrow;
             }
+            if (hideRoutine != null)
+            {
+                StopCoroutine(hideRoutine);
+                hideRoutine = null;
+            }
+        }
+
+        public void Bind(HammerThrowEventChannel eventChannel)
+        {
+            if (throwEvents == eventChannel)
+            {
+                return;
+            }
+
+            if (isActiveAndEnabled && throwEvents != null)
+            {
+                throwEvents.Raised -= OnThrow;
+            }
+
+            throwEvents = eventChannel;
+            if (isActiveAndEnabled && throwEvents != null)
+            {
+                throwEvents.Raised += OnThrow;
+            }
+
+            SetVisible(false);
         }
 
         private void Update()
@@ -49,8 +86,16 @@ namespace HammerGame.Stage
 
         private void OnThrow(HammerThrowEvent payload)
         {
+            if (!payload.AimedAtBoss)
+            {
+                SetVisible(false);
+                return;
+            }
+
             if (payload.Phase == HammerThrowPhase.Started || payload.Phase == HammerThrowPhase.Released)
             {
+                CancelHide();
+                SetVisible(true);
                 trackedSource = payload.Source;
                 trackedOrigin = payload.Position;
                 if (payload.Source != null)
@@ -73,6 +118,14 @@ namespace HammerGame.Stage
                     SetDistance(payload.ExpectedDistance);
                 }
                 trackedSource = null;
+                ScheduleHide();
+                return;
+            }
+
+            if (payload.Phase == HammerThrowPhase.Cancelled)
+            {
+                trackedSource = null;
+                SetVisible(false);
             }
         }
 
@@ -87,6 +140,40 @@ namespace HammerGame.Stage
             if (distanceText != null)
             {
                 distanceText.text = prefix + displayedDistance.ToString(numberFormat) + suffix;
+            }
+        }
+
+        private void ScheduleHide()
+        {
+            CancelHide();
+            hideRoutine = StartCoroutine(HideAfterDelay());
+        }
+
+        private IEnumerator HideAfterDelay()
+        {
+            if (hideDelayAfterImpact > 0f)
+            {
+                yield return new WaitForSecondsRealtime(hideDelayAfterImpact);
+            }
+            SetVisible(false);
+            hideRoutine = null;
+        }
+
+        private void CancelHide()
+        {
+            if (hideRoutine == null)
+            {
+                return;
+            }
+            StopCoroutine(hideRoutine);
+            hideRoutine = null;
+        }
+
+        private void SetVisible(bool visible)
+        {
+            if (distanceText != null)
+            {
+                distanceText.gameObject.SetActive(visible);
             }
         }
     }

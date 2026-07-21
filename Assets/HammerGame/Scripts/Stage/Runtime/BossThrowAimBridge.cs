@@ -13,31 +13,45 @@ namespace HammerGame.Stage
 
     public sealed class BossThrowAimBridge : MonoBehaviour
     {
-        [SerializeField] private Transform bossTarget;
-        [SerializeField] private HammerThrowEventChannel inputThrowEvents;
-        [SerializeField] private HammerThrowEventChannel directedThrowEvents;
-        [SerializeField] private HammerThrowPhase redirectPhase = HammerThrowPhase.Released;
-        [SerializeField] private bool useStageThrowArea = true;
-        [SerializeField] private Vector2 fallbackAreaCenter;
-        [SerializeField, Min(0f)] private float fallbackAreaRadius = 10f;
-        [SerializeField] private Vector2Event bossDirectionResolved = new Vector2Event();
+        [Header("ボスへの投擲補正")]
+        [SerializeField, Tooltip("ハンマーの投擲方向を補正する対象のボスです。")]
+        private Transform bossTarget;
+        [SerializeField, Tooltip("Playerが発行する通常の投擲イベントです。")]
+        private HammerThrowEventChannel inputThrowEvents;
+        [SerializeField, Tooltip("ボス方向へ補正済みの投擲を通知するイベントです。")]
+        private HammerThrowEventChannel directedThrowEvents;
+        [SerializeField, Tooltip("どの投擲段階でボス方向へ進行方向を変更するかを指定します。")]
+        private HammerThrowPhase redirectPhase = HammerThrowPhase.Released;
+        [SerializeField, Tooltip("有効にすると、ステージPrefabのBoss Throw Areaと半径を使用します。")]
+        private bool useStageThrowArea = true;
+        [SerializeField, Tooltip("ステージ側の投擲エリアを使えない場合の判定中心です。")]
+        private Vector2 fallbackAreaCenter;
+        [SerializeField, Tooltip("ステージ側のBoxCollider2Dを使えない場合の矩形サイズです。")]
+        private Vector2 fallbackAreaSize = new Vector2(20f, 20f);
+        [SerializeField, Tooltip("ボスへ向かう方向が決定したとき、その方向を通知します。Playerの投擲方向変更に使用します。")]
+        private Vector2Event bossDirectionResolved = new Vector2Event();
 
-        private Vector2 areaCenter;
-        private float areaRadius;
+        private BoxCollider2D activeThrowArea;
         private readonly HashSet<GameObject> bossAimedSources = new HashSet<GameObject>();
         private readonly Dictionary<GameObject, Vector2> throwOrigins = new Dictionary<GameObject, Vector2>();
 
         public Vector2Event BossDirectionResolved => bossDirectionResolved;
+        public HammerThrowEventChannel DirectedThrowEvents => directedThrowEvents;
 
         public bool IsInsideBossThrowArea(Vector2 position)
         {
-            return Vector2.SqrMagnitude(position - areaCenter) <= areaRadius * areaRadius;
+            return activeThrowArea != null && activeThrowArea.OverlapPoint(position);
         }
 
         private void Awake()
         {
-            areaCenter = fallbackAreaCenter;
-            areaRadius = Mathf.Max(0f, fallbackAreaRadius);
+            activeThrowArea = GetComponent<BoxCollider2D>();
+            if (activeThrowArea == null)
+            {
+                activeThrowArea = gameObject.AddComponent<BoxCollider2D>();
+            }
+
+            ConfigureArea(activeThrowArea, fallbackAreaCenter, fallbackAreaSize);
         }
 
         private void OnEnable()
@@ -56,15 +70,24 @@ namespace HammerGame.Stage
             }
         }
 
-        public void SetThrowArea(Vector2 center, float radius)
+        public void SetThrowArea(BoxCollider2D area)
         {
-            if (!useStageThrowArea)
+            if (!useStageThrowArea || area == null)
             {
                 return;
             }
 
-            areaCenter = center;
-            areaRadius = Mathf.Max(0f, radius);
+            activeThrowArea = area;
+        }
+
+        public void SetThrowArea(Vector2 center, Vector2 size)
+        {
+            if (!useStageThrowArea || activeThrowArea == null)
+            {
+                return;
+            }
+
+            ConfigureArea(activeThrowArea, center, size);
         }
 
         public bool TryResolveBossDirection(Vector2 throwPosition, out Vector2 direction)
@@ -143,7 +166,16 @@ namespace HammerGame.Stage
 
         private void OnValidate()
         {
-            fallbackAreaRadius = Mathf.Max(0f, fallbackAreaRadius);
+            fallbackAreaSize = new Vector2(
+                Mathf.Max(0.01f, fallbackAreaSize.x),
+                Mathf.Max(0.01f, fallbackAreaSize.y));
+        }
+
+        private static void ConfigureArea(BoxCollider2D area, Vector2 center, Vector2 size)
+        {
+            area.isTrigger = true;
+            area.offset = area.transform.InverseTransformPoint(center);
+            area.size = new Vector2(Mathf.Max(0.01f, size.x), Mathf.Max(0.01f, size.y));
         }
     }
 }

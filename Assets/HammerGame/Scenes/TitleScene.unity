@@ -677,7 +677,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HammerGame.Integration::HammerGame.Integration.TitleSceneController
   hammerThrowEvents: {fileID: 0}
   sceneFader: {fileID: 1637129931}
-  gameSceneName: SampleScene
+  gameSceneName: GameScene
 --- !u!4 &2079729135
 Transform:
   m_ObjectHideFlags: 0

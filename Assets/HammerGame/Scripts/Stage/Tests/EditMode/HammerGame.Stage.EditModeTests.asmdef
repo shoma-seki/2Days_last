@@ -3,6 +3,7 @@
   "rootNamespace": "HammerGame.Stage.Tests",
   "references": [
     "HammerGame.Core",
+    "HammerGame.Player",
     "HammerGame.Stage"
   ],
   "includePlatforms": [

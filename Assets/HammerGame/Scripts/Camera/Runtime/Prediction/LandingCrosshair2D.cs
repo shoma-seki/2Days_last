@@ -8,31 +8,45 @@ namespace HammerGame.Camera.Prediction
     [DisallowMultipleComponent]
     public sealed class LandingCrosshair2D : MonoBehaviour
     {
-        [Header("Core events")]
-        [SerializeField] private HammerThrowEventChannel hammerThrowEvents;
+        [Header("イベント参照")]
+        [SerializeField, Tooltip("ボス向けハンマー投擲の開始・終了を受信するイベントです。")]
+        private HammerThrowEventChannel hammerThrowEvents;
 
-        [Header("Throw source")]
-        [Tooltip("Used when the event Source is not the hammer object.")]
-        [SerializeField] private Rigidbody2D hammerBodyOverride;
-        [SerializeField, Min(0f)] private float fallbackLaunchSpeed = 15f;
-        [Tooltip("ExpectedDistance is converted to speed using this duration when no rigidbody velocity is available.")]
-        [SerializeField, Min(0.01f)] private float fallbackFlightTime = 1f;
-        [SerializeField, Min(0f)] private float minimumVelocity = 0.05f;
+        [Header("投擲元")]
+        [SerializeField, Tooltip("着地点予測に使用するハンマーのRigidbody2Dです。")]
+        private Rigidbody2D hammerBodyOverride;
+        [SerializeField, Min(0f), Tooltip("Rigidbody2Dから速度を取得できない場合に使う仮の初速です。")]
+        private float fallbackLaunchSpeed = 15f;
+        [SerializeField, Min(0.01f), Tooltip("投擲イベントに距離情報がない場合に使う仮の飛行時間です。")]
+        private float fallbackFlightTime = 1f;
+        [SerializeField, Min(0f), Tooltip("これ未満の速度は停止扱いにして予測を終了します。")]
+        private float minimumVelocity = 0.05f;
 
-        [Header("Prediction")]
-        [SerializeField, Min(0.001f)] private float predictionStep = 0.05f;
-        [SerializeField, Min(0.01f)] private float maximumPredictionTime = 5f;
-        [SerializeField] private LayerMask collisionLayers = ~0;
-        [SerializeField] private bool useProjectGravity = true;
-        [SerializeField] private Vector2 customGravity = new Vector2(0f, -9.81f);
+        [Header("着地点予測")]
+        [SerializeField, Min(0.001f), Tooltip("軌道計算を何秒刻みで行うかを指定します。小さいほど高精度ですが計算量が増えます。")]
+        private float predictionStep = 0.05f;
+        [SerializeField, Min(0.01f), Tooltip("着地点を探す最大予測時間（秒）です。")]
+        private float maximumPredictionTime = 5f;
+        [SerializeField, Tooltip("着地点として衝突判定するレイヤーです。")]
+        private LayerMask collisionLayers = ~0;
+        [SerializeField, Tooltip("有効にするとPhysics 2Dのプロジェクト重力を使用します。")]
+        private bool useProjectGravity = true;
+        [SerializeField, Tooltip("プロジェクト重力を使わない場合の予測用重力です。")]
+        private Vector2 customGravity = new Vector2(0f, -9.81f);
 
-        [Header("View")]
-        [SerializeField] private SpriteRenderer crosshairRenderer;
-        [SerializeField] private Sprite replacementSprite;
-        [SerializeField] private Color color = new Color(1f, 0.25f, 0.15f, 0.9f);
-        [SerializeField, Min(0.01f)] private float worldSize = 0.75f;
-        [SerializeField] private int sortingOrder = 100;
-        [SerializeField] private bool showMaximumRangeWhenNoHit = true;
+        [Header("表示")]
+        [SerializeField, Tooltip("着地点マーカーを描画するSprite Rendererです。")]
+        private SpriteRenderer crosshairRenderer;
+        [SerializeField, Tooltip("指定すると着地点マーカーのSpriteを置き換えます。")]
+        private Sprite replacementSprite;
+        [SerializeField, Tooltip("着地点マーカーの色と透明度です。")]
+        private Color color = new Color(1f, 0.25f, 0.15f, 0.9f);
+        [SerializeField, Min(0.01f), Tooltip("着地点マーカーのワールド座標上の大きさです。")]
+        private float worldSize = 0.75f;
+        [SerializeField, Tooltip("着地点マーカーの描画順です。大きいほど手前に表示されます。")]
+        private int sortingOrder = 100;
+        [SerializeField, Tooltip("衝突地点が見つからない場合も最大予測位置へマーカーを表示します。")]
+        private bool showMaximumRangeWhenNoHit = true;
 
         private readonly PhysicsTrajectoryCollisionQuery2D collisionQuery = new PhysicsTrajectoryCollisionQuery2D();
         private Rigidbody2D activeBody;

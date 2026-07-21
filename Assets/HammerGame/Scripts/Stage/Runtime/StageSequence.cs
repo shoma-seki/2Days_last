@@ -7,11 +7,20 @@ namespace HammerGame.Stage
     [CreateAssetMenu(fileName = "StageSequence", menuName = "Hammer Game/Stage/Sequence")]
     public sealed class StageSequence : ScriptableObject
     {
-        [SerializeField] private List<StageDefinition> stages = new List<StageDefinition>();
-        [SerializeField] private bool loopAfterLastStage;
+        [Header("ステージ進行順")]
+        [SerializeField, Tooltip("ゲームで読み込むStage Definitionを進行順に並べます。")]
+        private List<StageDefinition> stages = new List<StageDefinition>();
+        [SerializeField, Tooltip("有効にすると、最後のステージ完了後に最初のステージへ戻ります。")]
+        private bool loopAfterLastStage;
 
         public IReadOnlyList<StageDefinition> Stages => stages;
+        public int Count => stages.Count;
         public StageDefinition First => stages.Count > 0 ? stages[0] : null;
+
+        public int IndexOf(StageDefinition stage)
+        {
+            return stages.IndexOf(stage);
+        }
 
         public StageDefinition Find(string stageId)
         {

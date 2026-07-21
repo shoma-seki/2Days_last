@@ -7,10 +7,12 @@ namespace HammerGame.Core.Life
     [Serializable]
     public sealed class RespawnSettings
     {
-        [SerializeField, Min(0f)] private float delaySeconds;
-        [SerializeField] private bool useCheckpoint = true;
+        [SerializeField, Min(0f), Tooltip("死亡してからステージを再開するまでの待ち時間（秒）です。")]
+        private float delaySeconds;
+        [SerializeField, Tooltip("有効にすると、設定済みのチェックポイントIDをリスポーン要求へ含めます。")]
+        private bool useCheckpoint = true;
 
-        public RespawnSettings(float delaySeconds = 0f, bool useCheckpoint = true)
+        public RespawnSettings(float delaySeconds = 0.3f, bool useCheckpoint = true)
         {
             this.delaySeconds = Mathf.Max(0f, delaySeconds);
             this.useCheckpoint = useCheckpoint;

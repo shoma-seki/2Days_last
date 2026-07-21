@@ -14,26 +14,39 @@ namespace HammerGame.Stage
 
     public sealed class BossHealthReceiver : MonoBehaviour, IDamageReceiver
     {
-        [Header("Persistent health")]
-        [SerializeField, Min(0.01f)] private float maximumHealth = 100f;
-        [SerializeField] private bool restoreOnAwake = true;
+        [Header("ボスの体力")]
+        [SerializeField, Min(0.01f), Tooltip("ボスの最大HPです。")]
+        private float maximumHealth = 100f;
+        [SerializeField, Tooltip("有効にすると、オブジェクト生成時にHPを最大まで回復します。")]
+        private bool restoreOnAwake = true;
 
-        [Header("Distance damage")]
-        [SerializeField, Min(0f)] private float minimumDistance;
-        [SerializeField, Min(0.01f)] private float maximumDistance = 30f;
-        [SerializeField, Min(0f)] private float minimumDamage = 5f;
-        [SerializeField, Min(0f)] private float maximumDamage = 30f;
-        [SerializeField] private AnimationCurve distanceDamageCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
-        [SerializeField] private string damageKind = "hammer-distance";
-        [SerializeField] private HammerThrowEventChannel directedThrowEvents;
-        [SerializeField] private HammerThrowPhase damagePhase = HammerThrowPhase.Impacted;
+        [Header("投擲距離によるダメージ")]
+        [SerializeField, Min(0f), Tooltip("最小ダメージとして扱う投擲距離です。")]
+        private float minimumDistance;
+        [SerializeField, Min(0.01f), Tooltip("最大ダメージとして扱う投擲距離です。これより遠くても最大ダメージを超えません。")]
+        private float maximumDistance = 30f;
+        [SerializeField, Min(0f), Tooltip("短距離投擲時に与える最小ダメージです。")]
+        private float minimumDamage = 5f;
+        [SerializeField, Min(0f), Tooltip("長距離投擲時に与える最大ダメージです。")]
+        private float maximumDamage = 30f;
+        [SerializeField, Tooltip("正規化した投擲距離とダメージの増え方を調整するカーブです。")]
+        private AnimationCurve distanceDamageCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+        [SerializeField, Tooltip("ダメージ種類を識別する内部文字列です。通常は変更不要です。")]
+        private string damageKind = "hammer-distance";
+        [SerializeField, Tooltip("ボス方向へ補正された投擲イベントを受信するアセットです。")]
+        private HammerThrowEventChannel directedThrowEvents;
+        [SerializeField, Tooltip("投擲イベントのどの段階でボスへダメージを与えるかを指定します。通常はImpactedです。")]
+        private HammerThrowPhase damagePhase = HammerThrowPhase.Impacted;
 
-        [Header("Notifications")]
-        [SerializeField] private FloatPairEvent healthChanged = new FloatPairEvent();
-        [SerializeField] private UnityEvent depleted = new UnityEvent();
+        [Header("通知イベント")]
+        [SerializeField, Tooltip("HP変化時に現在HPと最大HPを通知します。HUDや演出に使用できます。")]
+        private FloatPairEvent healthChanged = new FloatPairEvent();
+        [SerializeField, Tooltip("ボスHPが0になったとき一度だけ呼ばれます。")]
+        private UnityEvent depleted = new UnityEvent();
 
         [NonSerialized] private float currentHealth;
         [NonSerialized] private bool initialized;
+        [NonSerialized] private GameObject bloodDecal;
 
         public float CurrentHealth
         {
@@ -83,16 +96,22 @@ namespace HammerGame.Stage
             return Mathf.Lerp(minimumDamage, maximumDamage, Mathf.Clamp01(curveValue));
         }
 
-        public DamageResult ReceiveDistanceDamage(float distance, GameObject source = null, Vector2 hitPoint = default)
+        public DamageResult ReceiveDistanceDamage(
+            float distance,
+            GameObject source = null,
+            Vector2 hitPoint = default,
+            Vector2 direction = default)
         {
-            var direction = source != null
-                ? ((Vector2)transform.position - (Vector2)source.transform.position).normalized
-                : Vector2.zero;
+            var impactDirection = direction.sqrMagnitude > 0.0001f
+                ? direction.normalized
+                : source != null
+                    ? ((Vector2)transform.position - (Vector2)source.transform.position).normalized
+                    : Vector2.zero;
             return ReceiveDamage(new DamageInfo(
                 EvaluateDamageForDistance(distance),
                 source,
                 hitPoint,
-                direction,
+                impactDirection,
                 damageKind));
         }
 
@@ -110,6 +129,9 @@ namespace HammerGame.Stage
             var isDepleted = currentHealth <= 0f;
             if (isDepleted)
             {
+                bloodDecal = BloodSplatterDecal.Spawn(
+                    damage.HitPoint == default ? (Vector2)transform.position : damage.HitPoint,
+                    damage.Direction);
                 depleted.Invoke();
                 Depleted?.Invoke();
             }
@@ -120,6 +142,12 @@ namespace HammerGame.Stage
         [ContextMenu("Restore Full Health")]
         public void RestoreFullHealth()
         {
+            if (bloodDecal != null)
+            {
+                Destroy(bloodDecal);
+                bloodDecal = null;
+            }
+
             initialized = true;
             currentHealth = MaximumHealth;
             NotifyHealthChanged();
@@ -129,7 +157,7 @@ namespace HammerGame.Stage
         {
             if (payload.Phase == damagePhase && payload.AimedAtBoss)
             {
-                ReceiveDistanceDamage(payload.ExpectedDistance, payload.Source, payload.Position);
+                ReceiveDistanceDamage(payload.ExpectedDistance, payload.Source, payload.Position, payload.Direction);
             }
         }
 

@@ -7,10 +7,15 @@ namespace HammerGame.Integration
 {
     public sealed class ClearSceneController : MonoBehaviour
     {
-        [SerializeField] private Text defeatedCountText;
-        [SerializeField] private SceneFadeController sceneFader;
-        [SerializeField] private string titleSceneName = "TitleScene";
-        [SerializeField, Min(0f)] private float inputLockSeconds = 0.5f;
+        [Header("クリア画面")]
+        [SerializeField, Tooltip("倒した敵の合計数を表示するTextです。")]
+        private Text defeatedCountText;
+        [SerializeField, Tooltip("タイトルへ戻る際の画面フェードを制御します。")]
+        private SceneFadeController sceneFader;
+        [SerializeField, Tooltip("入力後に戻るタイトルシーン名です。Build Settingsの名前と一致させてください。")]
+        private string titleSceneName = "TitleScene";
+        [SerializeField, Min(0f), Tooltip("画面表示直後の誤入力を防ぐため、入力を受け付けない時間（秒）です。")]
+        private float inputLockSeconds = 0.5f;
 
         private float readyAt;
 

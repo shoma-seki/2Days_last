@@ -57,4 +57,30 @@ namespace HammerGame.Core.Damage
         bool CanReceiveDamage { get; }
         DamageResult ReceiveDamage(DamageInfo damage);
     }
+
+    /// <summary>Visual feedback requested after a hammer hit was actually accepted.</summary>
+    public readonly struct HammerHitFeedback
+    {
+        public HammerHitFeedback(Vector2 hitPoint, float strength = 1f)
+        {
+            HitPoint = hitPoint;
+            Strength = float.IsNaN(strength) || float.IsInfinity(strength)
+                ? 1f
+                : Mathf.Max(0f, strength);
+        }
+
+        public Vector2 HitPoint { get; }
+        public float Strength { get; }
+    }
+
+    /// <summary>Decouples hammer damage from camera and time effects.</summary>
+    public static class DamageFeedback
+    {
+        public static event Action<HammerHitFeedback> HammerHit;
+
+        public static void RaiseHammerHit(Vector2 hitPoint, float strength = 1f)
+        {
+            HammerHit?.Invoke(new HammerHitFeedback(hitPoint, strength));
+        }
+    }
 }

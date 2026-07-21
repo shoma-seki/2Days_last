@@ -13,11 +13,16 @@ namespace HammerGame.Player
     [Serializable]
     public sealed class HammerThrowProfile
     {
-        [SerializeField, Min(0.01f)] private float maxDistance = 8f;
-        [SerializeField, Min(0.01f)] private float baseTravelSpeed = 10f;
-        [SerializeField, Min(0f)] private float spinDistanceScale = 0.025f;
-        [SerializeField] private bool stopOnObstacle = true;
-        [SerializeField] private bool stopOnDamageHit = true;
+        [SerializeField, Min(0.01f), Tooltip("ハンマーが飛べる最大距離です。実際の飛距離は回転速度から計算され、この値を上限とします。")]
+        private float maxDistance = 8f;
+        [SerializeField, Min(0.01f), Tooltip("投げたハンマーの移動速度です。")]
+        private float baseTravelSpeed = 10f;
+        [SerializeField, Min(0f), Tooltip("回転速度を飛距離へ変換する倍率です。大きくすると回転を溜めたときの飛距離が伸びます。")]
+        private float spinDistanceScale = 0.025f;
+        [SerializeField, Tooltip("有効にすると、障害物へ当たった場所でハンマーが停止して戻ります。")]
+        private bool stopOnObstacle = true;
+        [SerializeField, Tooltip("有効にすると、ダメージを与えた場所でハンマーが停止して戻ります。")]
+        private bool stopOnDamageHit = true;
 
         public float MaxDistance => Mathf.Max(0.01f, maxDistance);
         public float BaseTravelSpeed => Mathf.Max(0.01f, baseTravelSpeed);
@@ -47,12 +52,14 @@ namespace HammerGame.Player
 
         public HammerMotionState State { get; private set; }
         public float SpinSpeed { get; private set; }
+        public float ThrowSpinSpeed { get; private set; }
         public float OrbitAngleDegrees { get; private set; }
         public int OrbitDirection { get; private set; }
         public Vector2 ThrowDirection { get; private set; }
         public float TargetDistance { get; private set; }
         public float DistanceTravelled { get; private set; }
-        public bool IsPowered => SpinSpeed >= poweredThreshold;
+        public float AccumulatedThrowDistanceBonus { get; private set; }
+        public bool IsPowered => (State == HammerMotionState.Orbiting ? SpinSpeed : ThrowSpinSpeed) >= poweredThreshold;
         public float DamageMultiplier => IsPowered ? 2f : 1f;
 
         public void TickOrbit(float deltaTime)
@@ -74,11 +81,29 @@ namespace HammerGame.Player
             }
 
             ThrowDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
-            TargetDistance = Mathf.Min(profile.MaxDistance, profile.MaxDistance * 0.25f + SpinSpeed * profile.SpinDistanceScale);
-            TargetDistance = Mathf.Clamp(TargetDistance, 0.01f, profile.MaxDistance);
+            ThrowSpinSpeed = SpinSpeed;
+            TargetDistance = Mathf.Min(profile.MaxDistance, profile.MaxDistance * 0.25f + ThrowSpinSpeed * profile.SpinDistanceScale);
+            TargetDistance = Mathf.Max(0.01f, TargetDistance + AccumulatedThrowDistanceBonus);
+            ResetThrowDistanceBonus();
             DistanceTravelled = 0f;
             State = HammerMotionState.Flying;
+            ResetSpinSpeed();
             return true;
+        }
+
+        public void AddDefeatDistanceBonus(float distance)
+        {
+            AccumulatedThrowDistanceBonus += Mathf.Max(0f, distance);
+        }
+
+        public void ResetThrowDistanceBonus()
+        {
+            AccumulatedThrowDistanceBonus = 0f;
+        }
+
+        public void ResetSpinSpeed()
+        {
+            SpinSpeed = initialSpinSpeed;
         }
 
         public float TickFlight(float deltaTime, HammerThrowProfile profile)
@@ -129,7 +154,8 @@ namespace HammerGame.Player
         public void ResetToOrbit(float angleDegrees = 0f)
         {
             State = HammerMotionState.Orbiting;
-            SpinSpeed = initialSpinSpeed;
+            ResetSpinSpeed();
+            ThrowSpinSpeed = 0f;
             OrbitAngleDegrees = Mathf.Repeat(angleDegrees, 360f);
             DistanceTravelled = 0f;
             TargetDistance = 0f;

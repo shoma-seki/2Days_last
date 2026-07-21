@@ -10,6 +10,15 @@ namespace HammerGame.Core.Tests
     public sealed class CoreContractsTests
     {
         [Test]
+        public void RespawnSettings_DefaultDelayIsPointThreeSeconds()
+        {
+            var service = new RespawnService();
+            var request = service.RequestRespawn();
+
+            Assert.That(request.DelaySeconds, Is.EqualTo(0.3f).Within(0.0001f));
+        }
+
+        [Test]
         public void DamageInfo_NormalizesInvalidAmount()
         {
             Assert.That(new DamageInfo(-5f).Amount, Is.Zero);

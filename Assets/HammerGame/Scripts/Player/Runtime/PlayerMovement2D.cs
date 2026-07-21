@@ -6,8 +6,11 @@ namespace HammerGame.Player
     [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
     public sealed class PlayerMovement2D : MonoBehaviour
     {
-        [SerializeField] private InputActionReference moveAction;
-        [SerializeField, Min(0f)] private float movementSpeed = 5f;
+        [Header("移動設定")]
+        [SerializeField, Tooltip("プレイヤー移動に使用するInput Systemのアクションです。未設定の場合はWASDキーで移動します。")]
+        private InputActionReference moveAction;
+        [SerializeField, Min(0f), Tooltip("プレイヤーが1秒間に移動する距離です。値を大きくすると速く移動します。")]
+        private float movementSpeed = 5f;
 
         private Rigidbody2D body;
         private Vector2 moveInput;
@@ -19,7 +22,7 @@ namespace HammerGame.Player
             body = GetComponent<Rigidbody2D>();
             body.bodyType = RigidbodyType2D.Dynamic;
             body.gravityScale = 0f;
-            body.freezeRotation = true;
+            body.freezeRotation = false;
             body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             body.interpolation = RigidbodyInterpolation2D.Interpolate;
         }

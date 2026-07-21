@@ -48,10 +48,68 @@ namespace HammerGame.Player.Tests
             Assert.That(model.StartThrow(Vector2.up, profile), Is.True);
             Assert.That(model.TargetDistance, Is.EqualTo(5f));
             Assert.That(model.ThrowDirection, Is.EqualTo(Vector2.up));
+            Assert.That(model.ThrowSpinSpeed, Is.EqualTo(100f));
+            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
 
             var moved = model.TickFlight(1f, profile);
             Assert.That(moved, Is.EqualTo(5f));
             Assert.That(model.State, Is.EqualTo(HammerMotionState.Landed));
+        }
+
+        [Test]
+        public void Throw_ResetsSpinSpeedButKeepsChargedThrowPower()
+        {
+            var profile = CreateProfile(20f, 10f, 0.1f);
+            var model = new HammerMotionModel(100f, 100f, 300f, 150f);
+            model.TickOrbit(1f);
+
+            Assert.That(model.StartThrow(Vector2.right, profile), Is.True);
+            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
+            Assert.That(model.ThrowSpinSpeed, Is.EqualTo(200f));
+            Assert.That(model.TargetDistance, Is.EqualTo(20f));
+            Assert.That(model.DamageMultiplier, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void Defeats_ExtendNextThrowAndBonusResetsWhenThrown()
+        {
+            var profile = CreateProfile(20f, 10f, 0.1f);
+            var model = new HammerMotionModel(100f, 0f, 100f, 999f);
+            model.AddDefeatDistanceBonus(2f);
+            model.AddDefeatDistanceBonus(2f);
+
+            Assert.That(model.AccumulatedThrowDistanceBonus, Is.EqualTo(4f));
+            Assert.That(model.StartThrow(Vector2.right, profile), Is.True);
+            Assert.That(model.TargetDistance, Is.EqualTo(19f));
+            Assert.That(model.AccumulatedThrowDistanceBonus, Is.Zero);
+
+            model.ResetToOrbit();
+            Assert.That(model.StartThrow(Vector2.right, profile), Is.True);
+            Assert.That(model.TargetDistance, Is.EqualTo(15f));
+        }
+
+        [Test]
+        public void LifeBridge_DeathResetsHammerSpinSpeed()
+        {
+            var player = new GameObject("PlayerDeathSpinResetTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var model = GetModel(controller);
+                model.TickOrbit(1f);
+                model.AddDefeatDistanceBonus(3f);
+                Assert.That(controller.SpinSpeed, Is.GreaterThan(90f));
+                Assert.That(controller.AccumulatedThrowDistanceBonus, Is.EqualTo(3f));
+
+                var bridge = player.AddComponent<PlayerLifeRespawnBridge>();
+                Assert.That(bridge.Kill(new DamageInfo(1f)), Is.True);
+                Assert.That(controller.SpinSpeed, Is.EqualTo(90f));
+                Assert.That(controller.AccumulatedThrowDistanceBonus, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+            }
         }
 
         [Test]
@@ -86,6 +144,159 @@ namespace HammerGame.Player.Tests
             Object.DestroyImmediate(deathEvents);
         }
 
+        [Test]
+        public void LifeBridge_CanDieAgainAfterRevive()
+        {
+            var player = new GameObject("PlayerLifeReviveTest");
+            try
+            {
+                var bridge = player.AddComponent<PlayerLifeRespawnBridge>();
+
+                Assert.That(bridge.Kill(new DamageInfo(1f)), Is.True);
+                Assert.That(bridge.Revive(), Is.True);
+                Assert.That(bridge.Kill(new DamageInfo(1f)), Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void OrbitingHammerContact_DamagesEnemyAndRaisesHitFeedback()
+        {
+            var player = new GameObject("OrbitingHammerContactTest");
+            var enemy = new GameObject("EnemyDamageReceiverTest");
+            var feedbackCount = 0;
+            System.Action<HammerHitFeedback> onFeedback = _ => feedbackCount++;
+            DamageFeedback.HammerHit += onFeedback;
+
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var receiver = enemy.AddComponent<TestDamageReceiver>();
+                var hitbox = enemy.AddComponent<CircleCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, hitbox, Vector2.zero);
+
+                Assert.That(receiver.HitCount, Is.EqualTo(1));
+                Assert.That(feedbackCount, Is.EqualTo(1));
+                Assert.That(controller.State, Is.EqualTo(HammerMotionState.Orbiting));
+            }
+            finally
+            {
+                DamageFeedback.HammerHit -= onFeedback;
+                Object.DestroyImmediate(enemy);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void DefeatingEnemyWithHammer_AccumulatesThrowDistanceBonus()
+        {
+            var player = new GameObject("DefeatDistanceBonusTest");
+            var enemy = new GameObject("DefeatedEnemyTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "throwDistanceGainPerDefeat", 2f);
+                var receiver = enemy.AddComponent<TestDamageReceiver>();
+                receiver.Defeated = true;
+                var hitbox = enemy.AddComponent<CircleCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, hitbox, Vector2.zero);
+
+                Assert.That(controller.AccumulatedThrowDistanceBonus, Is.EqualTo(2f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(enemy);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void FuseTimer_ExpiresOnlyWhileArmedAndResetsForNewHammer()
+        {
+            var fuse = new HammerFuseTimer(5f);
+
+            Assert.That(fuse.Tick(2f), Is.False);
+            Assert.That(fuse.RemainingSeconds, Is.EqualTo(3f));
+            fuse.Disarm();
+            Assert.That(fuse.Tick(10f), Is.False);
+            Assert.That(fuse.RemainingSeconds, Is.EqualTo(3f));
+
+            fuse.Reset(4f);
+            Assert.That(fuse.IsArmed, Is.True);
+            Assert.That(fuse.Tick(4f), Is.True);
+            Assert.That(fuse.IsArmed, Is.False);
+            Assert.That(fuse.RemainingSeconds, Is.Zero);
+        }
+
+        [Test]
+        public void OrbitingHammerWallHit_ShortensFuse()
+        {
+            var player = new GameObject("FuseWallHitPlayerTest");
+            var wall = new GameObject("FuseWallHitObstacleTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "wallHitFusePenaltySeconds", 2f);
+                SetField(controller, "obstacleLayers", (LayerMask)(1 << 6));
+                wall.layer = 6;
+                var wallCollider = wall.AddComponent<BoxCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
+
+                Assert.That(controller.RemainingFuseSeconds, Is.EqualTo(8f));
+                Assert.That(controller.IsFuseArmed, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void LandingExplosion_DefeatsOnlyReceiversInsideRadius()
+        {
+            var player = new GameObject("ExplosionPlayerTest");
+            var nearEnemy = new GameObject("NearExplosionEnemyTest");
+            var farEnemy = new GameObject("FarExplosionEnemyTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "explosionRadius", 3f);
+                SetField(controller, "explosionTargetLayers", (LayerMask)~0);
+
+                nearEnemy.transform.position = Vector2.right;
+                var nearReceiver = nearEnemy.AddComponent<TestDamageReceiver>();
+                nearReceiver.Defeated = true;
+                nearEnemy.AddComponent<CircleCollider2D>();
+
+                farEnemy.transform.position = Vector2.right * 10f;
+                var farReceiver = farEnemy.AddComponent<TestDamageReceiver>();
+                farReceiver.Defeated = true;
+                farEnemy.AddComponent<CircleCollider2D>();
+                Physics2D.SyncTransforms();
+
+                var defeated = (int)typeof(HammerOrbitThrowController)
+                    .GetMethod("DamageExplosion", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(controller, new object[] { Vector2.zero });
+
+                Assert.That(defeated, Is.EqualTo(1));
+                Assert.That(nearReceiver.HitCount, Is.EqualTo(1));
+                Assert.That(farReceiver.HitCount, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(farEnemy);
+                Object.DestroyImmediate(nearEnemy);
+                Object.DestroyImmediate(player);
+            }
+        }
+
         private static HammerThrowProfile CreateProfile(float maxDistance, float speed, float spinScale)
         {
             var profile = new HammerThrowProfile();
@@ -107,6 +318,26 @@ namespace HammerGame.Player.Tests
             var serialized = new SerializedObject(target);
             serialized.FindProperty(property).objectReferenceValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static HammerMotionModel GetModel(HammerOrbitThrowController controller)
+        {
+            return (HammerMotionModel)typeof(HammerOrbitThrowController)
+                .GetField("model", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(controller);
+        }
+    }
+
+    internal sealed class TestDamageReceiver : MonoBehaviour, IDamageReceiver
+    {
+        public int HitCount { get; private set; }
+        public bool Defeated { get; set; }
+        public bool CanReceiveDamage => true;
+
+        public DamageResult ReceiveDamage(DamageInfo damage)
+        {
+            HitCount++;
+            return DamageResult.Applied(damage.Amount, Defeated);
         }
     }
 }

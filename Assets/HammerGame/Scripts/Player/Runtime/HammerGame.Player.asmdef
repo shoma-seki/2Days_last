@@ -3,7 +3,8 @@
   "rootNamespace": "HammerGame.Player",
   "references": [
     "HammerGame.Core",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Unity.ugui"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

@@ -21,7 +21,7 @@ namespace HammerGame.Player.Editor
                 var body = player.AddComponent<Rigidbody2D>();
                 body.bodyType = RigidbodyType2D.Dynamic;
                 body.gravityScale = 0f;
-                body.freezeRotation = true;
+                body.freezeRotation = false;
                 body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
                 body.interpolation = RigidbodyInterpolation2D.Interpolate;
 
@@ -34,6 +34,8 @@ namespace HammerGame.Player.Editor
                 var movement = player.AddComponent<PlayerMovement2D>();
                 var life = player.AddComponent<PlayerLifeRespawnBridge>();
                 var controller = player.AddComponent<HammerOrbitThrowController>();
+                var fuseDisplay = player.AddComponent<HammerFuseCountdownDisplay>();
+                fuseDisplay.Bind(controller);
 
                 var anchor = new GameObject("OrbitAnchor").transform;
                 anchor.SetParent(player.transform, false);

@@ -11,8 +11,11 @@ namespace HammerGame.Stage
 
     public sealed class StageProgressGate : MonoBehaviour, IStageProgressGate
     {
-        [SerializeField] private bool initiallyAllowed;
-        [SerializeField] private bool allowWithoutExternalSignalInDebug = true;
+        [Header("ステージ進行許可")]
+        [SerializeField, Tooltip("有効にすると、ゲーム開始直後から次ステージへの進行を許可します。通常は敵が残っているため無効です。")]
+        private bool initiallyAllowed;
+        [SerializeField, Tooltip("Debug Buildでは敵撃破などの外部通知がなくても進行できるようにします。開発確認用です。")]
+        private bool allowWithoutExternalSignalInDebug = true;
 
         private bool externallyAllowed;
 

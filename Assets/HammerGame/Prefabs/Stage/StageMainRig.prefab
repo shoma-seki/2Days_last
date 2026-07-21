@@ -139,7 +139,7 @@ MonoBehaviour:
   playerDeathEvents: {fileID: 11400000, guid: feb89aa8b27ae234e974d10b10f84b9d, type: 2}
   respawnEvents: {fileID: 11400000, guid: fe18f9b23985a5249b07b1533073aaf1, type: 2}
   respawnSettings:
-    delaySeconds: 0
+    delaySeconds: 0.3
     useCheckpoint: 1
   stageLoaded:
     m_PersistentCalls:

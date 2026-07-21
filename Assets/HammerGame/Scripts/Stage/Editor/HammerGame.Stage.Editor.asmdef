@@ -3,6 +3,7 @@
   "rootNamespace": "HammerGame.Stage.Editor",
   "references": [
     "HammerGame.Core",
+    "HammerGame.Player",
     "HammerGame.Stage",
     "Unity.ugui"
   ],

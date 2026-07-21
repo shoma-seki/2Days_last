@@ -1,16 +1,41 @@
 using System.Collections.Generic;
 using HammerGame.Core.Events;
 using HammerGame.Core.Flow;
+using HammerGame.Stage.Enemies;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace HammerGame.Stage.Editor
 {
+    [InitializeOnLoad]
     public static class StagePrefabBuilder
     {
         private const string Data = "Assets/HammerGame/Data/Stage";
         private const string Prefabs = "Assets/HammerGame/Prefabs/Stage";
+
+        static StagePrefabBuilder()
+        {
+            EditorApplication.delayCall += BuildEnemiesWhenReady;
+        }
+
+        private static void BuildEnemiesWhenReady()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/MeleeEnemy.prefab") != null &&
+                AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/RangedEnemy.prefab") != null &&
+                AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/EnemyProjectile.prefab") != null)
+            {
+                return;
+            }
+
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorApplication.delayCall += BuildEnemiesWhenReady;
+                return;
+            }
+
+            Build();
+        }
 
         [MenuItem("Hammer Game/Stage/Build Placeholder Assets")]
         public static void Build()
@@ -28,7 +53,10 @@ namespace HammerGame.Stage.Editor
             var stageState = GetOrCreateAsset<StageRuntimeState>(Data + "/StageRuntimeState.asset");
 
             var bossPrefab = BuildBossPrefab(directedThrows);
-            var stagePrefab = BuildStageContentPrefab();
+            var projectilePrefab = BuildProjectilePrefab();
+            var meleeEnemyPrefab = BuildEnemyPrefab("MeleeEnemy", false, projectilePrefab);
+            var rangedEnemyPrefab = BuildEnemyPrefab("RangedEnemy", true, projectilePrefab);
+            var stagePrefab = BuildStageContentPrefab(meleeEnemyPrefab, rangedEnemyPrefab);
             var definition = GetOrCreateAsset<StageDefinition>(Data + "/Stage01.asset");
             definition.Configure("stage-01", stagePrefab, new Vector2(-6f, -2f), Vector2.zero, 12f);
             EditorUtility.SetDirty(definition);
@@ -66,12 +94,63 @@ namespace HammerGame.Stage.Editor
             return prefab;
         }
 
-        private static GameObject BuildStageContentPrefab()
+        private static GameObject BuildProjectilePrefab()
+        {
+            var root = new GameObject("EnemyProjectile", typeof(SpriteRenderer), typeof(Rigidbody2D), typeof(CircleCollider2D));
+            var renderer = root.GetComponent<SpriteRenderer>();
+            renderer.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            renderer.color = new Color(1f, 0.65f, 0.08f);
+            root.transform.localScale = Vector3.one * 0.35f;
+            root.GetComponent<CircleCollider2D>().isTrigger = true;
+            root.AddComponent<EnemyProjectile2D>();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/EnemyProjectile.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildEnemyPrefab(string name, bool ranged, GameObject projectilePrefab)
+        {
+            var root = new GameObject(name, typeof(SpriteRenderer), typeof(Rigidbody2D), typeof(CircleCollider2D));
+            var renderer = root.GetComponent<SpriteRenderer>();
+            renderer.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            renderer.color = ranged ? new Color(0.28f, 0.35f, 0.95f) : new Color(0.9f, 0.25f, 0.18f);
+            root.GetComponent<CircleCollider2D>().radius = 0.45f;
+            root.AddComponent<EnemyHealthReceiver>();
+
+            EnemyAttack2D attack;
+            if (ranged)
+            {
+                var projectileAttack = root.AddComponent<EnemyProjectileAttack2D>();
+                SetObjectReference(projectileAttack, "projectilePrefab", projectilePrefab.GetComponent<EnemyProjectile2D>());
+                SetFloat(projectileAttack, "projectileSpeed", 8f);
+                attack = projectileAttack;
+            }
+            else
+            {
+                attack = root.AddComponent<EnemyMeleeAttack2D>();
+            }
+
+            var brain = root.AddComponent<EnemyBrain2D>();
+            SetObjectReference(brain, "attack", attack);
+            SetFloat(brain, "pursuitRange", ranged ? 12f : 9f);
+            SetFloat(brain, "attackRange", ranged ? 6f : 1.5f);
+            SetFloat(brain, "attackCooldown", ranged ? 2f : 1.1f);
+            SetFloat(brain, "movementSpeed", ranged ? 2.2f : 3.2f);
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/" + name + ".prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildStageContentPrefab(GameObject meleeEnemyPrefab, GameObject rangedEnemyPrefab)
         {
             var root = new GameObject("Stage01Content");
             var anchors = root.AddComponent<StageLayoutAnchors>();
             var start = CreateMarker(root.transform, "PlayerStart", new Vector2(-6f, -2f), Color.cyan);
             var aimArea = CreateMarker(root.transform, "BossThrowArea", Vector2.zero, new Color(1f, 0.75f, 0.1f));
+            var aimCollider = aimArea.AddComponent<BoxCollider2D>();
+            aimCollider.isTrigger = true;
+            aimCollider.size = new Vector2(24f, 24f);
             anchors.Configure(start.transform, aimArea.transform, 12f);
 
             var route = new GameObject("RoutePlaceholder");
@@ -82,9 +161,32 @@ namespace HammerGame.Stage.Editor
             route.transform.position = new Vector3(0f, -3f, 0f);
             route.transform.localScale = new Vector3(18f, 1f, 1f);
 
+            CreateWall(root.transform, "PathfindingWall", new Vector2(0f, -0.5f), new Vector2(0.8f, 4.5f));
+            InstantiateStageEnemy(meleeEnemyPrefab, root.transform, "MeleeEnemy", new Vector2(3f, -2f));
+            InstantiateStageEnemy(rangedEnemyPrefab, root.transform, "RangedEnemy", new Vector2(6f, 1.5f));
+
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/Stage01Content.prefab");
             Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        private static void CreateWall(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            var wall = new GameObject(name, typeof(SpriteRenderer), typeof(BoxCollider2D));
+            wall.transform.SetParent(parent, false);
+            wall.transform.position = position;
+            wall.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var renderer = wall.GetComponent<SpriteRenderer>();
+            renderer.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+            renderer.color = new Color(0.34f, 0.38f, 0.42f);
+        }
+
+        private static void InstantiateStageEnemy(GameObject prefab, Transform parent, string name, Vector2 position)
+        {
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            instance.name = name;
+            instance.transform.SetParent(parent, false);
+            instance.transform.position = position;
         }
 
         private static void BuildMainRigPrefab(
@@ -116,7 +218,7 @@ namespace HammerGame.Stage.Editor
 
             var canvas = CreateCanvas(root.transform);
             var fade = CreateFade(canvas.transform);
-            BuildHud(canvas.transform, boss.GetComponent<BossHealthReceiver>(), inputThrows);
+            BuildHud(canvas.transform, boss.GetComponent<BossHealthReceiver>(), directedThrows);
 
             var controller = root.AddComponent<StageProgressionController>();
             SetObjectReference(controller, "sequence", sequence);
@@ -255,6 +357,13 @@ namespace HammerGame.Stage.Editor
         {
             var serialized = new SerializedObject(target);
             serialized.FindProperty(propertyName).objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetFloat(Object target, string propertyName, float value)
+        {
+            var serialized = new SerializedObject(target);
+            serialized.FindProperty(propertyName).floatValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

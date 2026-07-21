@@ -5,14 +5,23 @@ namespace HammerGame.Stage
 {
     public sealed class BossHealthDisplay : MonoBehaviour
     {
-        [SerializeField] private BossHealthReceiver healthSource;
-        [SerializeField] private Image immediateFill;
-        [SerializeField] private Image delayedFill;
-        [SerializeField] private Text healthText;
-        [SerializeField] private string label = "BOSS ";
-        [SerializeField] private bool fillFromRight = true;
-        [SerializeField, Min(0f)] private float delayedBarWait = 0.35f;
-        [SerializeField, Min(0.01f)] private float delayedBarDrainPerSecond = 0.5f;
+        [Header("ボスHP表示")]
+        [SerializeField, Tooltip("表示対象のBoss Health Receiverです。")]
+        private BossHealthReceiver healthSource;
+        [SerializeField, Tooltip("現在HPを即座に反映する手前側のImageです。")]
+        private Image immediateFill;
+        [SerializeField, Tooltip("ダメージ後に遅れて減る背面側のImageです。")]
+        private Image delayedFill;
+        [SerializeField, Tooltip("現在HPと最大HPを数値表示するTextです。")]
+        private Text healthText;
+        [SerializeField, Tooltip("HP数値の前に表示する文字列です。")]
+        private string label = "BOSS ";
+        [SerializeField, Tooltip("有効にするとHPバーが右から左へ減ります。")]
+        private bool fillFromRight = true;
+        [SerializeField, Min(0f), Tooltip("ダメージ後、遅延バーが減り始めるまでの待ち時間（秒）です。")]
+        private float delayedBarWait = 0.35f;
+        [SerializeField, Min(0.01f), Tooltip("遅延バーが1秒間に減る割合です。1で最大HP分を1秒で減らします。")]
+        private float delayedBarDrainPerSecond = 0.5f;
 
         private float targetFill = 1f;
         private float delayedFillValue = 1f;

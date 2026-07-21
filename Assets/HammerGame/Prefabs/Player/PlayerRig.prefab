@@ -97,7 +97,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.3
+  m_Radius: 0.55
 --- !u!212 &4848000896425292713
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -145,8 +145,8 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 2
-  m_Sprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
-  m_Color: {r: 1, g: 0.55, b: 0.15, a: 1}
+  m_Sprite: {fileID: 21300000, guid: bac5c073047e83540b37b2a253c453c9, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -377,7 +377,7 @@ LineRenderer:
       m_RotationOrder: 4
     colorGradient:
       serializedVersion: 2
-      key0: {r: 1, g: 1, b: 1, a: 1}
+      key0: {r: 0.5686275, g: 0.57254905, b: 0.5686275, a: 1}
       key1: {r: 1, g: 1, b: 1, a: 1}
       key2: {r: 0, g: 0, b: 0, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
@@ -402,7 +402,7 @@ LineRenderer:
       atime6: 0
       atime7: 0
       m_Mode: 0
-      m_ColorSpace: -1
+      m_ColorSpace: 0
       m_NumColorKeys: 2
       m_NumAlphaKeys: 2
     numCornerVertices: 0
@@ -537,7 +537,7 @@ Rigidbody2D:
   m_Interpolate: 1
   m_SleepingMode: 1
   m_CollisionDetection: 1
-  m_Constraints: 4
+  m_Constraints: 0
 --- !u!58 &7960247395522131458
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -573,7 +573,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.45
+  m_Radius: 0.69
 --- !u!212 &5505607588739970314
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -621,12 +621,12 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
-  m_Color: {r: 0.2, g: 0.7, b: 1, a: 1}
+  m_Sprite: {fileID: 21300000, guid: f6205e57fe41cd44f930a8149925c016, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.2, y: 0.2}
+  m_Size: {x: 1.92, y: 1.92}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -660,7 +660,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HammerGame.Player::HammerGame.Player.PlayerLifeRespawnBridge
   stageState: {fileID: 11400000, guid: 0d4cd75bee278f6459167e4556894b30, type: 2}
   respawnSettings:
-    delaySeconds: 0
+    delaySeconds: 0.3
     useCheckpoint: 1
   deathEvents: {fileID: 11400000, guid: feb89aa8b27ae234e974d10b10f84b9d, type: 2}
   respawnEvents: {fileID: 11400000, guid: fe18f9b23985a5249b07b1533073aaf1, type: 2}
@@ -683,11 +683,12 @@ MonoBehaviour:
   tetherCollider: {fileID: 969286102044025040}
   movement: {fileID: 4217924469488734592}
   throwAction: {fileID: 0}
-  orbitRadius: 1.5
+  orbitRadius: 2.5
   initialSpinSpeed: 90
   spinAcceleration: 45
   maximumSpinSpeed: 540
   poweredDamageThreshold: 360
+  tetherStartOffset: 1
   normalThrow:
     maxDistance: 8
     baseTravelSpeed: 10
@@ -704,8 +705,8 @@ MonoBehaviour:
   returnDelay: 0.25
   obstacleLayers:
     serializedVersion: 2
-    m_Bits: 0
-  baseDamage: 10
+    m_Bits: 64
+  baseDamage: 1
   damageKind: hammer
   throwEvents: {fileID: 11400000, guid: efe01e8f96e778e40a0073e723dd33e9, type: 2}
   explosionVisual:

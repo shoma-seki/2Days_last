@@ -11,15 +11,21 @@ namespace HammerGame.Integration
     /// </summary>
     public sealed class IntegrationFlowBridge : MonoBehaviour
     {
-        [Header("Scene references")]
-        [SerializeField] private StageProgressionController stageProgression;
-        [SerializeField] private PlayerLifeRespawnBridge playerLife;
+        [Header("シーン参照")]
+        [SerializeField, Tooltip("ステージ移動・再スタートを実行するStage Progression Controllerです。")]
+        private StageProgressionController stageProgression;
+        [SerializeField, Tooltip("死亡テストに使用するPlayer Life Respawn Bridgeです。")]
+        private PlayerLifeRespawnBridge playerLife;
 
-        [Header("Enemy-free development controls")]
-        [SerializeField] private bool enableDebugKeyboard = true;
-        [SerializeField] private Key advanceStageKey = Key.N;
-        [SerializeField] private Key restartStageKey = Key.R;
-        [SerializeField] private Key simulateDeathKey = Key.K;
+        [Header("開発用キーボード操作")]
+        [SerializeField, Tooltip("有効にすると、以下のキーでステージ進行や死亡をテストできます。製品版では無効化してください。")]
+        private bool enableDebugKeyboard = true;
+        [SerializeField, Tooltip("次のステージへ進むデバッグキーです。")]
+        private Key advanceStageKey = Key.N;
+        [SerializeField, Tooltip("現在のステージを最初からやり直すデバッグキーです。")]
+        private Key restartStageKey = Key.R;
+        [SerializeField, Tooltip("プレイヤー死亡を発生させるデバッグキーです。")]
+        private Key simulateDeathKey = Key.K;
 
         private bool observedTransition;
 

@@ -7,7 +7,8 @@ namespace HammerGame.Core.Flow
     [CreateAssetMenu(fileName = "StageRuntimeState", menuName = "Hammer Game/Core/Stage Runtime State")]
     public sealed class StageRuntimeState : ScriptableObject, IStageState
     {
-        [SerializeField] private string initialStageId = "stage-01";
+        [SerializeField, Tooltip("ゲーム開始時に現在ステージとして使用するステージIDです。Stage DefinitionのIDと一致させてください。")]
+        private string initialStageId = "stage-01";
         [NonSerialized] private string currentStageId;
 
         public string CurrentStageId => string.IsNullOrWhiteSpace(currentStageId)

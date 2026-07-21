@@ -22,9 +22,10 @@ namespace HammerGame.Integration.Editor
     [InitializeOnLoad]
     public static class HammerGameIntegrationBuilder
     {
-        private const string ScenePath = "Assets/HammerGame/Scenes/SampleScene.unity";
+        private const string ScenePath = "Assets/HammerGame/Scenes/GameScene.unity";
         private const string TitleScenePath = "Assets/HammerGame/Scenes/TitleScene.unity";
         private const string ClearScenePath = "Assets/HammerGame/Scenes/ClearScene.unity";
+        private const string GameOverScenePath = "Assets/HammerGame/Scenes/GameOverScene.unity";
         private const string MarkerPath = "Assets/HammerGame/Data/Integration/SceneFlow.completed.txt";
         private const string StageData = "Assets/HammerGame/Data/Stage";
         private const string StagePrefabs = "Assets/HammerGame/Prefabs/Stage";
@@ -91,6 +92,7 @@ namespace HammerGame.Integration.Editor
                 BuildGameScene(inputThrows, directedThrows, transitions, deaths, respawns, stageState);
                 BuildTitleScene(inputThrows);
                 BuildClearScene();
+                BuildGameOverScene();
                 ConfigureBuildSettings();
 
                 File.WriteAllText(MarkerPath,
@@ -98,7 +100,7 @@ namespace HammerGame.Integration.Editor
                     System.DateTime.UtcNow.ToString("O") + " UTC\n");
                 AssetDatabase.ImportAsset(MarkerPath);
                 AssetDatabase.SaveAssets();
-                Debug.Log("HAM-99 integration completed: prefabs, shared assets, and SampleScene are connected.");
+                Debug.Log("HAM-99 integration completed: prefabs, shared assets, and GameScene are connected.");
             }
             catch (System.Exception exception)
             {
@@ -232,7 +234,7 @@ namespace HammerGame.Integration.Editor
             StageRuntimeState stageState)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            scene.name = "SampleScene";
+            scene.name = "GameScene";
 
             var gameRoot = new GameObject("GameRoot");
             var playerRig = InstantiatePrefab("Assets/HammerGame/Prefabs/Player/PlayerRig.prefab", gameRoot.transform, "PlayerRig");
@@ -275,9 +277,10 @@ namespace HammerGame.Integration.Editor
             Set(bridge, "playerLife", life);
 
             var sceneFader = BuildSceneFader(gameRoot.transform);
-            var gameFlow = gameRoot.AddComponent<GameSceneFlowController>();
-            Set(gameFlow, "sceneFader", sceneFader);
-            UnityEventTools.AddPersistentListener(progression.SequenceCompleted, gameFlow.ShowClearScene);
+            var gameManager = gameRoot.AddComponent<GameManager>();
+            Set(gameManager, "stageProgression", progression);
+            Set(gameManager, "bossHealth", stageRig.GetComponentInChildren<BossHealthReceiver>(true));
+            Set(gameManager, "sceneFader", sceneFader);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -329,6 +332,40 @@ namespace HammerGame.Integration.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ClearScenePath);
+        }
+
+        [MenuItem("Hammer Game/Integration/Rebuild Game Over Scene")]
+        public static void RebuildGameOverSceneFromMenu()
+        {
+            BuildGameOverScene();
+            ConfigureBuildSettings();
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void BuildGameOverScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            scene.name = "GameOverScene";
+            var root = new GameObject("GameOverRoot");
+            CreateCamera(new Color(0.09f, 0.025f, 0.035f, 1f), 6f);
+            var canvas = CreateOverlayCanvas(root.transform, "GameOverCanvas");
+            var title = CreateText(canvas.transform, "GameOverTitle", "GAME OVER", 86, TextAnchor.MiddleCenter);
+            SetRect(title.rectTransform, new Vector2(0f, 190f), new Vector2(1000f, 160f), new Vector2(0.5f, 0.5f));
+            var titleOption = CreateText(canvas.transform, "TitleOption", "> TITLE <", 44, TextAnchor.MiddleCenter);
+            SetRect(titleOption.rectTransform, new Vector2(0f, -20f), new Vector2(700f, 80f), new Vector2(0.5f, 0.5f));
+            var retryOption = CreateText(canvas.transform, "RetryOption", "RETRY", 44, TextAnchor.MiddleCenter);
+            SetRect(retryOption.rectTransform, new Vector2(0f, -120f), new Vector2(700f, 80f), new Vector2(0.5f, 0.5f));
+            var prompt = CreateText(canvas.transform, "Prompt", "W / S : SELECT    ENTER / SPACE : CONFIRM", 26, TextAnchor.MiddleCenter);
+            SetRect(prompt.rectTransform, new Vector2(0f, -260f), new Vector2(1000f, 70f), new Vector2(0.5f, 0.5f));
+
+            var fader = BuildSceneFader(canvas.transform);
+            var controller = root.AddComponent<GameOverSceneController>();
+            Set(controller, "returnToTitleText", titleOption);
+            Set(controller, "retryText", retryOption);
+            Set(controller, "sceneFader", fader);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, GameOverScenePath);
         }
 
         private static SceneFadeController BuildSceneFader(Transform parent)
@@ -420,7 +457,8 @@ namespace HammerGame.Integration.Editor
             {
                 new EditorBuildSettingsScene(TitleScenePath, true),
                 new EditorBuildSettingsScene(ScenePath, true),
-                new EditorBuildSettingsScene(ClearScenePath, true)
+                new EditorBuildSettingsScene(ClearScenePath, true),
+                new EditorBuildSettingsScene(GameOverScenePath, true)
             };
         }
 
