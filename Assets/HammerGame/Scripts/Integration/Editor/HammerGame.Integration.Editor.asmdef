@@ -1,0 +1,26 @@
+{
+  "name": "HammerGame.Integration.Editor",
+  "rootNamespace": "HammerGame.Integration.Editor",
+  "references": [
+    "HammerGame.Integration",
+    "HammerGame.Core",
+    "HammerGame.Player",
+    "HammerGame.Player.Editor",
+    "HammerGame.Stage",
+    "HammerGame.Stage.Editor",
+    "HammerGame.Camera",
+    "HammerGame.Camera.Editor",
+    "Unity.ugui"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

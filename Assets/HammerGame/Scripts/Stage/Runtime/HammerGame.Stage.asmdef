@@ -1,0 +1,17 @@
+{
+  "name": "HammerGame.Stage",
+  "rootNamespace": "HammerGame.Stage",
+  "references": [
+    "HammerGame.Core",
+    "Unity.ugui"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

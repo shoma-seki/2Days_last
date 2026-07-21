@@ -1,0 +1,108 @@
+using HammerGame.Core.Damage;
+using HammerGame.Core.Events;
+using HammerGame.Core.Flow;
+using HammerGame.Core.Life;
+using UnityEngine;
+
+namespace HammerGame.Player
+{
+    public sealed class PlayerLifeRespawnBridge : MonoBehaviour
+    {
+        [SerializeField] private StageRuntimeState stageState;
+        [SerializeField] private RespawnSettings respawnSettings = new RespawnSettings();
+        [SerializeField] private PlayerDeathEventChannel deathEvents;
+        [SerializeField] private RespawnEventChannel respawnEvents;
+
+        private LifeState lifeState;
+        private RespawnService respawnService;
+
+        public ILifeCycle LifeCycle => lifeState;
+        public IRespawnService RespawnService => respawnService;
+
+        private void Awake()
+        {
+            EnsureInitialized();
+        }
+
+        private void OnEnable()
+        {
+            if (stageState != null)
+            {
+                stageState.CurrentStageChanged += OnStageChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (stageState != null)
+            {
+                stageState.CurrentStageChanged -= OnStageChanged;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (lifeState != null)
+            {
+                lifeState.Died -= OnDied;
+            }
+        }
+
+        public bool Kill(DamageInfo cause = default)
+        {
+            EnsureInitialized();
+            var stageId = stageState != null ? stageState.CurrentStageId : respawnService.CurrentStageId;
+            return lifeState.Kill(new DeathContext(stageId, cause));
+        }
+
+        public bool Revive()
+        {
+            EnsureInitialized();
+            return lifeState.Revive();
+        }
+
+        public void SetCheckpoint(string checkpointId)
+        {
+            EnsureInitialized();
+            respawnService.SetCheckpoint(checkpointId);
+        }
+
+        private void EnsureInitialized()
+        {
+            if (lifeState == null)
+            {
+                lifeState = new LifeState();
+                lifeState.Died += OnDied;
+            }
+
+            if (respawnService == null)
+            {
+                respawnService = new RespawnService(respawnSettings);
+            }
+
+            SynchronizeStage();
+        }
+
+        private void OnDied(DeathContext context)
+        {
+            deathEvents?.Raise(context);
+            SynchronizeStage();
+            var request = respawnService.RequestRespawn();
+            respawnEvents?.Raise(request);
+        }
+
+        private void OnStageChanged(string stageId)
+        {
+            respawnService.SetCurrentStage(stageId);
+        }
+
+        private void SynchronizeStage()
+        {
+            var stageId = stageState != null ? stageState.CurrentStageId : string.Empty;
+            if (respawnService.CurrentStageId != stageId)
+            {
+                respawnService.SetCurrentStage(stageId);
+            }
+        }
+    }
+}

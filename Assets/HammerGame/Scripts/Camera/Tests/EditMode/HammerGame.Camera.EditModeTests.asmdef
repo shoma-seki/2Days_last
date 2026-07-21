@@ -1,0 +1,22 @@
+{
+  "name": "HammerGame.Camera.EditModeTests",
+  "rootNamespace": "HammerGame.Camera.Tests",
+  "references": [
+    "HammerGame.Camera",
+    "HammerGame.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

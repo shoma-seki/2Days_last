@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 416f60cba55e65f44b22349a366d7b6e, type: 3}
+  m_Name: StageSequence
+  m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.StageSequence
+  stages:
+  - {fileID: 11400000, guid: 51b704072f6b97c41b95f687eed2b6f6, type: 2}
+  - {fileID: 11400000, guid: b868b79802c751e4fad4287c8144309c, type: 2}
+  loopAfterLastStage: 1

@@ -1,0 +1,22 @@
+{
+  "name": "HammerGame.Stage.EditModeTests",
+  "rootNamespace": "HammerGame.Stage.Tests",
+  "references": [
+    "HammerGame.Core",
+    "HammerGame.Stage"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

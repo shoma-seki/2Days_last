@@ -1,0 +1,15 @@
+﻿<Solution>
+  <Project Path="HammerGame.Core.csproj" />
+  <Project Path="HammerGame.Camera.EditModeTests.csproj" />
+  <Project Path="HammerGame.Player.EditModeTests.csproj" />
+  <Project Path="HammerGame.Stage.csproj" />
+  <Project Path="HammerGame.Stage.EditModeTests.csproj" />
+  <Project Path="HammerGame.Player.csproj" />
+  <Project Path="HammerGame.Integration.csproj" />
+  <Project Path="HammerGame.Player.Editor.csproj" />
+  <Project Path="HammerGame.Camera.Editor.csproj" />
+  <Project Path="HammerGame.Camera.csproj" />
+  <Project Path="HammerGame.Integration.Editor.csproj" />
+  <Project Path="HammerGame.Stage.Editor.csproj" />
+  <Project Path="HammerGame.Core.EditModeTests.csproj" />
+</Solution>

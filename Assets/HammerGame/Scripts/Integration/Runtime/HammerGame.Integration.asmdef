@@ -1,0 +1,20 @@
+{
+  "name": "HammerGame.Integration",
+  "rootNamespace": "HammerGame.Integration",
+  "references": [
+    "HammerGame.Core",
+    "HammerGame.Player",
+    "HammerGame.Stage",
+    "Unity.InputSystem",
+    "Unity.ugui"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
