@@ -71,7 +71,7 @@ namespace HammerGame.Player.Editor
                 tetherCollider.isTrigger = true;
                 var tetherRelay = tether.AddComponent<HammerContactRelay>();
 
-                ConfigureController(controller, anchor, hammerBody, hammerCollider, line, tetherCollider, movement);
+                ConfigureController(controller, anchor, hammerBody, hammerRenderer, hammerCollider, line, tetherCollider, movement);
                 hammerRelay.Configure(controller, HammerContactPart.Hammer);
                 tetherRelay.Configure(controller, HammerContactPart.Tether);
 
@@ -89,6 +89,7 @@ namespace HammerGame.Player.Editor
             HammerOrbitThrowController controller,
             Transform anchor,
             Rigidbody2D hammerBody,
+            SpriteRenderer hammerRenderer,
             Collider2D hammerCollider,
             LineRenderer line,
             EdgeCollider2D tetherCollider,
@@ -97,6 +98,8 @@ namespace HammerGame.Player.Editor
             var serialized = new SerializedObject(controller);
             serialized.FindProperty("orbitAnchor").objectReferenceValue = anchor;
             serialized.FindProperty("hammerBody").objectReferenceValue = hammerBody;
+            serialized.FindProperty("hammerRenderer").objectReferenceValue = hammerRenderer;
+            serialized.FindProperty("normalHammerSprite").objectReferenceValue = hammerRenderer.sprite;
             serialized.FindProperty("hammerCollider").objectReferenceValue = hammerCollider;
             serialized.FindProperty("tetherRenderer").objectReferenceValue = line;
             serialized.FindProperty("tetherCollider").objectReferenceValue = tetherCollider;

@@ -1,6 +1,8 @@
 using HammerGame.Core.Events;
 using HammerGame.Core.Flow;
 using HammerGame.Core.Damage;
+using HammerGame.Camera.Prediction;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace HammerGame.Camera.Follow
@@ -49,6 +51,8 @@ namespace HammerGame.Camera.Follow
         private float lookAheadDistance = 2.5f;
         [SerializeField, Min(0f), Tooltip("先読み位置が方向転換へ追従する速さです。")]
         private float lookAheadResponsiveness = 6f;
+        [SerializeField, Tooltip("着地予想地点を先読み方向に使用するコンポーネントです。未設定時は子オブジェクトから自動取得します。")]
+        private LandingCrosshair2D landingPrediction;
         [SerializeField, Min(0f), Tooltip("これ未満の移動速度では進行方向を更新しません。小さな揺れによる反転を防ぎます。")]
         private float directionSpeedThreshold = 0.05f;
         [SerializeField, Tooltip("有効にすると左右方向だけを先読みし、上下移動ではカメラをずらしません。")]
@@ -61,6 +65,10 @@ namespace HammerGame.Camera.Follow
         private float shakeDuration = 0.14f;
         [SerializeField, Min(0f), Tooltip("敵への命中時の画面シェイク最大幅です。")]
         private float shakeStrength = 0.22f;
+        [SerializeField, Tooltip("Cinemachine Impulse を発生させるソースです。未設定時は自動生成します。")]
+        private CinemachineImpulseSource impulseSource;
+        [SerializeField, Tooltip("Impulse をカメラに適用するリスナーです。未設定時は自動生成します。")]
+        private CinemachineExternalImpulseListener impulseListener;
         [SerializeField, Tooltip("ズーム演出を適用するカメラです。未設定時は子オブジェクトから自動取得します。")]
         private UnityEngine.Camera zoomCamera;
         [SerializeField, Min(0f), Tooltip("敵への命中時にズームして戻る実時間（秒）です。")]
@@ -76,11 +84,7 @@ namespace HammerGame.Camera.Follow
         private Vector2 lastTravelDirection;
         private bool hasLastPlayerPosition;
         private float hitStopRemaining;
-        private float shakeRemaining;
-        private float activeShakeDuration;
         private float timeScaleBeforeHitStop = 1f;
-        private float currentShakeStrength;
-        private Vector2 currentShakeOffset;
         private bool hitStopActive;
         private float zoomRemaining;
         private float activeZoomDuration;
@@ -98,6 +102,10 @@ namespace HammerGame.Camera.Follow
             zoomCamera = zoomCamera != null
                 ? zoomCamera
                 : GetComponentInChildren<UnityEngine.Camera>(true);
+            landingPrediction = landingPrediction != null
+                ? landingPrediction
+                : GetComponentInChildren<LandingCrosshair2D>(true);
+            ResolveAndConfigureImpulseComponents();
 
             if (hammerThrowEvents != null)
             {
@@ -121,9 +129,6 @@ namespace HammerGame.Camera.Follow
         {
             DamageFeedback.HammerHit -= ApplyHammerHitFeedback;
             RestoreTimeScale();
-            transform.position -= (Vector3)currentShakeOffset;
-            currentShakeOffset = Vector2.zero;
-            shakeRemaining = 0f;
             RestoreZoom();
 
             if (hammerThrowEvents != null)
@@ -149,15 +154,12 @@ namespace HammerGame.Camera.Follow
             UpdateZoom(unscaledDeltaTime);
 
             var deltaTime = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
-            var cameraPosition = transform.position - (Vector3)currentShakeOffset;
+            var cameraPosition = transform.position;
             var followTarget = ResolveFollowTarget();
             if (deltaTime > 0f && followTarget != null)
             {
                 var desired = followTarget.position + (Vector3)framingOffset;
-                if (followState.Mode == CameraFollowMode.Player)
-                {
-                    desired += (Vector3)UpdateLookAhead(deltaTime);
-                }
+                desired += (Vector3)UpdateLookAhead(followTarget.position, deltaTime);
 
                 desired.z = cameraPosition.z;
                 cameraPosition = smoothing == CameraFollowSmoothing.SmoothDamp
@@ -165,8 +167,7 @@ namespace HammerGame.Camera.Follow
                     : Vector3.Lerp(cameraPosition, desired, 1f - Mathf.Exp(-lerpSpeed * deltaTime));
             }
 
-            currentShakeOffset = CalculateShakeOffset(unscaledDeltaTime);
-            transform.position = cameraPosition + (Vector3)currentShakeOffset;
+            transform.position = cameraPosition;
         }
 
         public void ApplyHammerHitFeedback(HammerHitFeedback feedback)
@@ -184,11 +185,16 @@ namespace HammerGame.Camera.Follow
                 hitStopRemaining = Mathf.Max(hitStopRemaining, hitStopDuration);
             }
 
-            if (shakeDuration > 0f && shakeStrength > 0f && strength > 0f)
+            if (impulseSource != null && shakeDuration > 0f && shakeStrength > 0f && strength > 0f)
             {
-                activeShakeDuration = shakeDuration;
-                shakeRemaining = Mathf.Max(shakeRemaining, shakeDuration);
-                currentShakeStrength = Mathf.Max(currentShakeStrength, shakeStrength * strength);
+                CinemachineImpulseManager.Instance.IgnoreTimeScale = true;
+                var direction = Random.insideUnitCircle.normalized;
+                if (direction.sqrMagnitude <= Mathf.Epsilon)
+                {
+                    direction = Vector2.down;
+                }
+
+                impulseSource.GenerateImpulseWithVelocity(direction * (shakeStrength * strength));
             }
 
             if (zoomCamera != null && zoomCamera.orthographic &&
@@ -232,23 +238,41 @@ namespace HammerGame.Camera.Follow
             hitStopActive = false;
         }
 
-        private Vector2 CalculateShakeOffset(float unscaledDeltaTime)
+        private void ResolveAndConfigureImpulseComponents()
         {
-            if (shakeRemaining <= 0f || activeShakeDuration <= 0f)
+            impulseSource = impulseSource != null
+                ? impulseSource
+                : GetComponent<CinemachineImpulseSource>();
+            if (impulseSource == null)
             {
-                currentShakeStrength = 0f;
-                return Vector2.zero;
+                impulseSource = gameObject.AddComponent<CinemachineImpulseSource>();
             }
 
-            shakeRemaining = Mathf.Max(0f, shakeRemaining - unscaledDeltaTime);
-            var envelope = shakeRemaining / activeShakeDuration;
-            var offset = Random.insideUnitCircle * (currentShakeStrength * envelope);
-            if (shakeRemaining <= 0f)
+            if (zoomCamera != null)
             {
-                currentShakeStrength = 0f;
+                impulseListener = impulseListener != null
+                    ? impulseListener
+                    : zoomCamera.GetComponent<CinemachineExternalImpulseListener>();
+                if (impulseListener == null)
+                {
+                    impulseListener = zoomCamera.gameObject.AddComponent<CinemachineExternalImpulseListener>();
+                }
             }
 
-            return offset;
+            impulseSource.ImpulseDefinition ??= new CinemachineImpulseDefinition();
+            impulseSource.ImpulseDefinition.ImpulseChannel = 1;
+            impulseSource.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Explosion;
+            impulseSource.ImpulseDefinition.ImpulseDuration = Mathf.Max(0.01f, shakeDuration);
+            impulseSource.ImpulseDefinition.ImpulseType = CinemachineImpulseDefinition.ImpulseTypes.Uniform;
+
+            if (impulseListener != null)
+            {
+                impulseListener.ChannelMask = 1;
+                impulseListener.Gain = 1f;
+                impulseListener.Use2DDistance = true;
+                impulseListener.UseLocalSpace = true;
+                impulseListener.ReactionSettings = default;
+            }
         }
 
         private void UpdateZoom(float unscaledDeltaTime)
@@ -325,11 +349,24 @@ namespace HammerGame.Camera.Follow
             return playerTarget;
         }
 
-        private Vector2 UpdateLookAhead(float deltaTime)
+        private Vector2 UpdateLookAhead(Vector2 followPosition, float deltaTime)
         {
-            if (playerTarget == null)
+            if (landingPrediction != null &&
+                landingPrediction.PredictionActive &&
+                landingPrediction.HasPrediction)
             {
-                return Vector2.zero;
+                var toLandingPoint = landingPrediction.LastPrediction.Point - followPosition;
+                if (toLandingPoint.sqrMagnitude > Mathf.Epsilon)
+                {
+                    lastTravelDirection = toLandingPoint.normalized;
+                }
+
+                return SmoothLookAhead(deltaTime);
+            }
+
+            if (followState.Mode != CameraFollowMode.Player || playerTarget == null)
+            {
+                return SmoothLookAhead(deltaTime);
             }
 
             var currentPosition = (Vector2)playerTarget.position;
@@ -352,6 +389,11 @@ namespace HammerGame.Camera.Follow
                 lastTravelDirection = travel.normalized;
             }
 
+            return SmoothLookAhead(deltaTime);
+        }
+
+        private Vector2 SmoothLookAhead(float deltaTime)
+        {
             var desiredLookAhead = lastTravelDirection * lookAheadDistance;
             var blend = 1f - Mathf.Exp(-lookAheadResponsiveness * deltaTime);
             smoothedLookAhead = Vector2.Lerp(smoothedLookAhead, desiredLookAhead, blend);
@@ -361,6 +403,7 @@ namespace HammerGame.Camera.Follow
         private void ResetPlayerMotionSample()
         {
             hasLastPlayerPosition = false;
+            lastTravelDirection = Vector2.zero;
             smoothedLookAhead = Vector2.zero;
             smoothVelocity = Vector3.zero;
         }

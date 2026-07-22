@@ -24,8 +24,19 @@ namespace HammerGame.Integration
             readyAt = Time.unscaledTime + inputLockSeconds;
             if (defeatedCountText != null)
             {
-                defeatedCountText.text = $"ENEMIES DEFEATED: {GameRunKillCounter.ConfirmedKills}";
+                defeatedCountText.text = FormatCountText(
+                    defeatedCountText.text,
+                    GameRunKillCounter.ConfirmedKills);
             }
+        }
+
+        public static string FormatCountText(string inspectorText, int count)
+        {
+            var template = inspectorText ?? string.Empty;
+            var countText = Mathf.Max(0, count).ToString();
+            return template.Contains("{count}")
+                ? template.Replace("{count}", countText)
+                : $"{template} {countText}".Trim();
         }
 
         private void Update()

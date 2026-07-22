@@ -55,6 +55,7 @@ namespace HammerGame.Player
         public float ThrowSpinSpeed { get; private set; }
         public float OrbitAngleDegrees { get; private set; }
         public int OrbitDirection { get; private set; }
+        public float OrbitFacingAngleDegrees => Mathf.Repeat(OrbitAngleDegrees + 90f * OrbitDirection, 360f);
         public Vector2 ThrowDirection { get; private set; }
         public float TargetDistance { get; private set; }
         public float DistanceTravelled { get; private set; }

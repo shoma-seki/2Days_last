@@ -675,7 +675,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 00bbdf3a905146e4aa33aaae39596054, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Integration::HammerGame.Integration.TitleSceneController
-  hammerThrowEvents: {fileID: 0}
+  hammerThrowEvents: {fileID: 11400000, guid: efe01e8f96e778e40a0073e723dd33e9, type: 2}
   sceneFader: {fileID: 1637129931}
   gameSceneName: GameScene
 --- !u!4 &2079729135

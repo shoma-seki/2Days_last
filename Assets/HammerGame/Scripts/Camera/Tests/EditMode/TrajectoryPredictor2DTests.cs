@@ -73,6 +73,41 @@ namespace HammerGame.Camera.Tests
             Assert.That(result.FlightTime, Is.EqualTo(1.05f).Within(0.0001f));
         }
 
+        [Test]
+        public void PhysicsQuery_IgnoresTriggerColliders()
+        {
+            const int testLayer = 30;
+            var triggerObject = new GameObject("Trajectory trigger") { layer = testLayer };
+            var landingObject = new GameObject("Trajectory landing surface") { layer = testLayer };
+
+            try
+            {
+                var trigger = triggerObject.AddComponent<BoxCollider2D>();
+                trigger.isTrigger = true;
+                triggerObject.transform.position = Vector2.zero;
+
+                landingObject.AddComponent<BoxCollider2D>();
+                landingObject.transform.position = new Vector2(2f, 0f);
+                Physics2D.SyncTransforms();
+
+                var query = new PhysicsTrajectoryCollisionQuery2D();
+                var hit = query.TryLinecast(
+                    new Vector2(-1f, 0f),
+                    new Vector2(3f, 0f),
+                    1 << testLayer,
+                    null,
+                    out var hitPoint);
+
+                Assert.That(hit, Is.True);
+                Assert.That(hitPoint.x, Is.EqualTo(1.5f).Within(0.01f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(triggerObject);
+                Object.DestroyImmediate(landingObject);
+            }
+        }
+
         private sealed class CollisionAtXQuery : ITrajectoryCollisionQuery2D
         {
             private readonly float x;

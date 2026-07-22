@@ -65,7 +65,26 @@ namespace HammerGame.Player
         public bool Revive()
         {
             EnsureInitialized();
-            return lifeState.Revive();
+            if (!lifeState.Revive())
+            {
+                return false;
+            }
+
+            ResetPlayerRotation();
+            return true;
+        }
+
+        private void ResetPlayerRotation()
+        {
+            var body = GetComponent<Rigidbody2D>();
+            if (body != null)
+            {
+                body.angularVelocity = 0f;
+                body.rotation = 0f;
+                return;
+            }
+
+            transform.rotation = Quaternion.identity;
         }
 
         public void SetCheckpoint(string checkpointId)

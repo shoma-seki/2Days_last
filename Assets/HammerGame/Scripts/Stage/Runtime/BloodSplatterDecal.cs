@@ -8,6 +8,12 @@ namespace HammerGame.Stage
         private const string ResourcePath = "Blood";
         private const float MinimumScale = 0.85f;
         private const float MaximumScale = 1.15f;
+        private const int MinimumCount = 3;
+        private const int MaximumCount = 5;
+        private const float MinimumForwardOffset = 0.2f;
+        private const float MaximumForwardOffset = 1.2f;
+        private const float MaximumSideOffset = 0.35f;
+        private const float MaximumAngleVariation = 12f;
         private const float Lifetime = 20f;
         private const int SortingOrder = 5;
 
@@ -26,26 +32,49 @@ namespace HammerGame.Stage
                 return null;
             }
 
-            var decal = new GameObject("Blood Splatter Decal");
-            decal.transform.position = new Vector3(position.x, position.y, 0f);
-
             var impactDirection = direction.sqrMagnitude > 0.0001f
                 ? direction.normalized
                 : Vector2.right;
-            decal.transform.rotation = Quaternion.Euler(
-                0f,
-                0f,
-                Mathf.Atan2(impactDirection.y, impactDirection.x) * Mathf.Rad2Deg);
+            var perpendicular = new Vector2(-impactDirection.y, impactDirection.x);
+            var group = new GameObject("Blood Splatter Decals");
+            group.transform.position = new Vector3(position.x, position.y, 0f);
 
-            var scale = Random.Range(MinimumScale, MaximumScale);
-            decal.transform.localScale = new Vector3(scale, Random.value < 0.5f ? scale : -scale, 1f);
+            var count = Random.Range(MinimumCount, MaximumCount + 1);
+            for (var i = 0; i < count; i++)
+            {
+                var decal = new GameObject($"Blood Splatter Decal {i + 1}");
+                decal.transform.SetParent(group.transform, false);
 
-            var renderer = decal.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprites[Random.Range(0, sprites.Length)];
-            renderer.sortingOrder = SortingOrder;
+                // Keep one decal at the impact point so the effect remains visible even
+                // when the directional offsets place the other decals away from the target.
+                var forwardOffset = i == 0
+                    ? 0f
+                    : Random.Range(MinimumForwardOffset, MaximumForwardOffset);
+                var sideOffset = i == 0
+                    ? 0f
+                    : Random.Range(-MaximumSideOffset, MaximumSideOffset);
+                var offset = impactDirection * forwardOffset + perpendicular * sideOffset;
+                decal.transform.localPosition = new Vector3(offset.x, offset.y, 0f);
 
-            Object.Destroy(decal, Lifetime);
-            return decal;
+                var angle = Mathf.Atan2(impactDirection.y, impactDirection.x) * Mathf.Rad2Deg;
+                decal.transform.localRotation = Quaternion.Euler(
+                    0f,
+                    0f,
+                    angle + Random.Range(-MaximumAngleVariation, MaximumAngleVariation));
+
+                var scale = Random.Range(MinimumScale, MaximumScale);
+                decal.transform.localScale = new Vector3(
+                    scale,
+                    Random.value < 0.5f ? scale : -scale,
+                    1f);
+
+                var renderer = decal.AddComponent<SpriteRenderer>();
+                renderer.sprite = sprites[Random.Range(0, sprites.Length)];
+                renderer.sortingOrder = SortingOrder;
+            }
+
+            Object.Destroy(group, Lifetime);
+            return group;
         }
     }
 }

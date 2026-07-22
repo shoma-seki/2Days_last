@@ -3,7 +3,8 @@
   "rootNamespace": "HammerGame.Camera.Editor",
   "references": [
     "HammerGame.Camera",
-    "HammerGame.Core"
+    "HammerGame.Core",
+    "Unity.Cinemachine"
   ],
   "includePlatforms": [
     "Editor"

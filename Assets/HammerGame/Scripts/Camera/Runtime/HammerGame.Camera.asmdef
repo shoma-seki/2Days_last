@@ -2,7 +2,8 @@
   "name": "HammerGame.Camera",
   "rootNamespace": "HammerGame.Camera",
   "references": [
-    "HammerGame.Core"
+    "HammerGame.Core",
+    "Unity.Cinemachine"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

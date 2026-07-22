@@ -29,7 +29,9 @@ namespace HammerGame.Camera.Prediction
             for (var index = 0; index < hits.Length; index++)
             {
                 var collider = hits[index].collider;
-                if (collider == null || (ignoredRoot != null && collider.transform.IsChildOf(ignoredRoot)))
+                if (collider == null ||
+                    collider.isTrigger ||
+                    (ignoredRoot != null && collider.transform.IsChildOf(ignoredRoot)))
                 {
                     continue;
                 }

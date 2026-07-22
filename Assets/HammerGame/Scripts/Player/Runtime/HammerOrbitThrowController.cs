@@ -16,6 +16,8 @@ namespace HammerGame.Player
         private Transform orbitAnchor;
         [SerializeField, Tooltip("周回・投擲させるハンマーのRigidbody2Dです。")]
         private Rigidbody2D hammerBody;
+        [SerializeField, Tooltip("ハンマー画像を表示するSprite Rendererです。未設定時はHammerのRigidbody2Dから取得します。")]
+        private SpriteRenderer hammerRenderer;
         [SerializeField, Tooltip("敵や障害物との接触判定に使うハンマーのCollider2Dです。")]
         private Collider2D hammerCollider;
         [SerializeField, Tooltip("プレイヤーとハンマーを結ぶ紐を描画するLine Rendererです。")]
@@ -38,6 +40,14 @@ namespace HammerGame.Player
         private float maximumSpinSpeed = 540f;
         [SerializeField, Min(0f), Tooltip("強化攻撃になる回転速度です。この速度以上では基本ダメージが2倍になります。")]
         private float poweredDamageThreshold = 360f;
+
+        [Header("ハンマー画像")]
+        [SerializeField, Tooltip("通常時に表示するハンマー画像です。未設定時は開始時の画像を使用します。")]
+        private Sprite normalHammerSprite;
+        [SerializeField, Tooltip("一定以上の回転速度で表示するハンマー画像です。未設定時は通常画像のままです。")]
+        private Sprite fastHammerSprite;
+        [SerializeField, Min(0f), Tooltip("高速回転用の画像へ切り替える回転速度（度/秒）です。")]
+        private float spriteSwitchSpinSpeed = 250f;
 
         [Header("紐の表示")]
         [Tooltip("プレイヤー側の中心から紐の開始地点まで空ける距離です。")]
@@ -82,6 +92,9 @@ namespace HammerGame.Player
         private UnityEvent<Vector2> explosionVisual = new UnityEvent<Vector2>();
 
         private readonly HashSet<Collider2D> damagedColliders = new HashSet<Collider2D>();
+        private readonly Dictionary<Collider2D, float> obstacleBounceTimes = new Dictionary<Collider2D, float>();
+        private readonly Dictionary<Collider2D, float> hammerWallHitTimes = new Dictionary<Collider2D, float>();
+        private const float WallContactDebounceSeconds = 0.2f;
         private HammerMotionModel model;
         private HammerFuseTimer fuseTimer;
         private Rigidbody2D playerBody;
@@ -106,6 +119,13 @@ namespace HammerGame.Player
             movement = movement != null ? movement : GetComponent<PlayerMovement2D>();
             playerBody = GetComponent<Rigidbody2D>();
             playerLife = GetComponent<PlayerLifeRespawnBridge>();
+            hammerRenderer = hammerRenderer != null
+                ? hammerRenderer
+                : hammerBody != null ? hammerBody.GetComponent<SpriteRenderer>() : null;
+            if (normalHammerSprite == null && hammerRenderer != null)
+            {
+                normalHammerSprite = hammerRenderer.sprite;
+            }
             var fuseDisplay = GetComponent<HammerFuseCountdownDisplay>();
             if (fuseDisplay == null)
             {
@@ -114,6 +134,7 @@ namespace HammerGame.Player
             fuseDisplay.Bind(this);
             ConfigurePhysicsReferences();
             UpdateOrbitPosition();
+            UpdateHammerSprite();
             UpdateTetherCollider();
             UpdateTetherRenderer();
         }
@@ -126,6 +147,8 @@ namespace HammerGame.Player
         private void OnDisable()
         {
             throwAction?.action.Disable();
+            obstacleBounceTimes.Clear();
+            hammerWallHitTimes.Clear();
             if (returnRoutine != null)
             {
                 StopCoroutine(returnRoutine);
@@ -172,6 +195,7 @@ namespace HammerGame.Player
                 }
             }
 
+            UpdateHammerSprite();
             UpdateTetherCollider();
         }
 
@@ -214,6 +238,8 @@ namespace HammerGame.Player
             {
                 hammerBody.angularVelocity = 0f;
             }
+
+            UpdateHammerSprite();
         }
 
         public void ResetAfterDeath()
@@ -242,8 +268,18 @@ namespace HammerGame.Player
 
             if (IsInLayerMask(other.gameObject.layer, obstacleLayers))
             {
-                model.ReverseOrbit();
-                if (part == HammerContactPart.Hammer && model.State == HammerMotionState.Orbiting &&
+                // MovePosition can briefly separate and overlap a trigger again
+                // while the hammer is leaving a wall. Debounce by collider so
+                // those rapid re-entry callbacks do not undo the first bounce.
+                var shouldBounce = TryRegisterWallContact(obstacleBounceTimes, other);
+                var shouldApplyHammerPenalty = part == HammerContactPart.Hammer &&
+                    TryRegisterWallContact(hammerWallHitTimes, other);
+                if (model.State == HammerMotionState.Orbiting && shouldBounce)
+                {
+                    model.ReverseOrbit();
+                }
+
+                if (model.State == HammerMotionState.Orbiting && shouldApplyHammerPenalty &&
                     fuseTimer.Shorten(wallHitFusePenaltySeconds))
                 {
                     DetonateHeldHammer();
@@ -265,6 +301,19 @@ namespace HammerGame.Player
             {
                 damagedColliders.Remove(other);
             }
+        }
+
+        private static bool TryRegisterWallContact(Dictionary<Collider2D, float> contactTimes, Collider2D other)
+        {
+            var now = Time.time;
+            if (contactTimes.TryGetValue(other, out var lastContactTime) &&
+                now - lastContactTime < WallContactDebounceSeconds)
+            {
+                return false;
+            }
+
+            contactTimes[other] = now;
+            return true;
         }
 
         private bool TryDamage(Collider2D other, Vector2 point)
@@ -415,6 +464,7 @@ namespace HammerGame.Player
             ResetFuse();
             damagedColliders.Clear();
             UpdateOrbitPosition();
+            UpdateHammerSprite();
             UpdateTetherCollider();
             UpdateTetherRenderer();
             returnRoutine = null;
@@ -447,8 +497,22 @@ namespace HammerGame.Player
             var radians = model.OrbitAngleDegrees * Mathf.Deg2Rad;
             var offset = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * orbitRadius;
             hammerBody.MovePosition((Vector2)Anchor.position + offset);
-            hammerBody.MoveRotation(model.OrbitAngleDegrees);
+            hammerBody.MoveRotation(model.OrbitFacingAngleDegrees);
             playerBody?.MoveRotation(model.OrbitAngleDegrees);
+        }
+
+        private void UpdateHammerSprite()
+        {
+            if (hammerRenderer == null)
+            {
+                return;
+            }
+
+            var spinSpeed = model.State == HammerMotionState.Orbiting
+                ? model.SpinSpeed
+                : model.ThrowSpinSpeed;
+            var useFastSprite = fastHammerSprite != null && spinSpeed >= spriteSwitchSpinSpeed;
+            hammerRenderer.sprite = useFastSprite ? fastHammerSprite : normalHammerSprite;
         }
 
         private void UpdateTetherRenderer()
@@ -532,6 +596,7 @@ namespace HammerGame.Player
             fuseDurationSeconds = Mathf.Max(0.01f, fuseDurationSeconds);
             wallHitFusePenaltySeconds = Mathf.Max(0f, wallHitFusePenaltySeconds);
             explosionRadius = Mathf.Max(0.01f, explosionRadius);
+            spriteSwitchSpinSpeed = Mathf.Max(0f, spriteSwitchSpinSpeed);
         }
 
         private void OnDrawGizmosSelected()

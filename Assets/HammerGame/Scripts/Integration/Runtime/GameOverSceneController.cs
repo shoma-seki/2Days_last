@@ -21,6 +21,8 @@ namespace HammerGame.Integration
 
         private int selectedIndex;
         private float readyAt;
+        private string returnToTitleLabel;
+        private string retryLabel;
 
         public int SelectedIndex => selectedIndex;
 
@@ -30,6 +32,9 @@ namespace HammerGame.Integration
             {
                 BuildFallbackMenu();
             }
+
+            returnToTitleLabel = returnToTitleText != null ? returnToTitleText.text : string.Empty;
+            retryLabel = retryText != null ? retryText.text : string.Empty;
         }
 
         private void Start()
@@ -90,8 +95,8 @@ namespace HammerGame.Integration
 
         private void RefreshSelection()
         {
-            ApplyState(returnToTitleText, "TITLE", selectedIndex == 0);
-            ApplyState(retryText, "RETRY", selectedIndex == 1);
+            ApplyState(returnToTitleText, returnToTitleLabel, selectedIndex == 0);
+            ApplyState(retryText, retryLabel, selectedIndex == 1);
         }
 
         private void ApplyState(Text target, string label, bool selected)
@@ -126,7 +131,7 @@ namespace HammerGame.Integration
             scaler.referenceResolution = new Vector2(1920f, 1080f);
 
             CreateMenuText(canvas.transform, "GameOverTitle", "GAME OVER", 86, new Vector2(0f, 190f));
-            returnToTitleText = CreateMenuText(canvas.transform, "TitleOption", "> TITLE <", 44, new Vector2(0f, -20f));
+            returnToTitleText = CreateMenuText(canvas.transform, "TitleOption", "TITLE", 44, new Vector2(0f, -20f));
             retryText = CreateMenuText(canvas.transform, "RetryOption", "RETRY", 44, new Vector2(0f, -120f));
             CreateMenuText(canvas.transform, "Prompt", "W / S : SELECT    ENTER / SPACE : CONFIRM", 26, new Vector2(0f, -260f));
         }

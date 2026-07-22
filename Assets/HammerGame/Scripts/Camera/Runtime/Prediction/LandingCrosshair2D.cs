@@ -54,10 +54,12 @@ namespace HammerGame.Camera.Prediction
         private Vector2 eventPosition;
         private Vector2 eventVelocity;
         private bool predictionActive;
+        private bool hasPrediction;
         private Sprite generatedSprite;
         private Texture2D generatedTexture;
 
         public bool PredictionActive => predictionActive;
+        public bool HasPrediction => hasPrediction;
         public TrajectoryPredictionResult LastPrediction { get; private set; }
 
         private void Awake()
@@ -82,6 +84,8 @@ namespace HammerGame.Camera.Prediction
                 hammerThrowEvents.Raised -= OnHammerThrow;
             }
 
+            predictionActive = false;
+            hasPrediction = false;
             SetVisible(false);
         }
 
@@ -120,6 +124,7 @@ namespace HammerGame.Camera.Prediction
                 collisionLayers,
                 activeRoot,
                 collisionQuery);
+            hasPrediction = true;
 
             transform.position = new Vector3(LastPrediction.Point.x, LastPrediction.Point.y, transform.position.z);
             SetVisible(LastPrediction.Hit || showMaximumRangeWhenNoHit);
@@ -140,12 +145,14 @@ namespace HammerGame.Camera.Prediction
                         : fallbackLaunchSpeed;
                     eventVelocity = direction * inferredSpeed;
                     predictionActive = true;
+                    hasPrediction = false;
                     break;
 
                 case HammerThrowPhase.Impacted:
                 case HammerThrowPhase.Exploded:
                 case HammerThrowPhase.Cancelled:
                     predictionActive = false;
+                    hasPrediction = false;
                     activeBody = null;
                     activeRoot = null;
                     SetVisible(false);

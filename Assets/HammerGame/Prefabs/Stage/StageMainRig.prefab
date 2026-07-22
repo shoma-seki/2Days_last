@@ -109,7 +109,7 @@ MonoBehaviour:
   redirectPhase: 1
   useStageThrowArea: 1
   fallbackAreaCenter: {x: 0, y: 0}
-  fallbackAreaRadius: 10
+  fallbackAreaSize: {x: 20, y: 20}
   bossDirectionResolved:
     m_PersistentCalls:
       m_Calls: []
@@ -141,10 +141,29 @@ MonoBehaviour:
   respawnSettings:
     delaySeconds: 0.3
     useCheckpoint: 1
+  deathReasonText: {fileID: 0}
+  deathReasonMessages:
+    fallbackMessage: "\u6B7B\u4EA1\u7406\u7531\uFF1A\u539F\u56E0\u4E0D\u660E"
+    messages:
+    - damageKind: enemy-melee
+      message: "\u6B7B\u4EA1\u7406\u7531\uFF1A\u6575\u306E\u8FD1\u63A5\u653B\u6483"
+    - damageKind: enemy-projectile
+      message: "\u6B7B\u4EA1\u7406\u7531\uFF1A\u6575\u306E\u5F3E\u306B\u547D\u4E2D"
+    - damageKind: 
+      message: "\u6B7B\u4EA1\u7406\u7531\uFF1A\u6575\u306E\u5F3E\u306B\u547D\u4E2D"
+  stageMessageText: {fileID: 0}
+  stageNumberFormat: STAGE {0}/{1}
+  stageNumberDisplaySeconds: 1
+  bossImpactMessage: "\u30DC\u30B9\u306B\u547D\u4E2D\uFF01"
+  bossImpactAdvanceDelay: 0.5
+  directedThrowEvents: {fileID: 0}
   stageLoaded:
     m_PersistentCalls:
       m_Calls: []
   sequenceCompleted:
+    m_PersistentCalls:
+      m_Calls: []
+  stageCleared:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1 &682551227591499411
@@ -204,6 +223,7 @@ MonoBehaviour:
   suffix: ' m'
   numberFormat: 0.0
   trackSourceWhileFlying: 1
+  hideDelayAfterImpact: 0.5
 --- !u!114 &2079534076690499495
 MonoBehaviour:
   m_ObjectHideFlags: 0

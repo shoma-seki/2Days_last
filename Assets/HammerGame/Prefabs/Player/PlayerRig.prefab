@@ -645,7 +645,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Player::HammerGame.Player.PlayerMovement2D
   moveAction: {fileID: 0}
-  movementSpeed: 5
+  movementSpeed: 15
 --- !u!114 &8043387632660107443
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -678,6 +678,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HammerGame.Player::HammerGame.Player.HammerOrbitThrowController
   orbitAnchor: {fileID: 7818391179847884617}
   hammerBody: {fileID: 2674135361013608962}
+  hammerRenderer: {fileID: 4848000896425292713}
   hammerCollider: {fileID: 6579063517945666443}
   tetherRenderer: {fileID: 7549984291134826226}
   tetherCollider: {fileID: 969286102044025040}
@@ -686,8 +687,11 @@ MonoBehaviour:
   orbitRadius: 2.5
   initialSpinSpeed: 90
   spinAcceleration: 45
-  maximumSpinSpeed: 540
-  poweredDamageThreshold: 360
+  maximumSpinSpeed: 400
+  poweredDamageThreshold: 250
+  normalHammerSprite: {fileID: 21300000, guid: bac5c073047e83540b37b2a253c453c9, type: 3}
+  fastHammerSprite: {fileID: 2329152769209160131, guid: 74aaf59c61c0cf1488b445e1e615c249, type: 3}
+  spriteSwitchSpinSpeed: 250
   tetherStartOffset: 1
   normalThrow:
     maxDistance: 8
@@ -701,6 +705,7 @@ MonoBehaviour:
     spinDistanceScale: 0.025
     stopOnObstacle: 1
     stopOnDamageHit: 1
+  throwDistanceGainPerDefeat: 1
   useBossThrowProfile: 0
   returnDelay: 0.25
   obstacleLayers:
@@ -708,6 +713,13 @@ MonoBehaviour:
     m_Bits: 64
   baseDamage: 1
   damageKind: hammer
+  fuseDurationSeconds: 10
+  wallHitFusePenaltySeconds: 2
+  explosionRadius: 3
+  explosionTargetLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  explosionDamageKind: hammer-explosion
   throwEvents: {fileID: 11400000, guid: efe01e8f96e778e40a0073e723dd33e9, type: 2}
   explosionVisual:
     m_PersistentCalls:

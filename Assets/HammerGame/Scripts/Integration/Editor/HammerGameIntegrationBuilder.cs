@@ -320,7 +320,7 @@ namespace HammerGame.Integration.Editor
             var canvas = CreateOverlayCanvas(root.transform, "ClearCanvas");
             var title = CreateText(canvas.transform, "ClearTitle", "STAGE CLEAR", 86, TextAnchor.MiddleCenter);
             SetRect(title.rectTransform, new Vector2(0f, 150f), new Vector2(1000f, 160f), new Vector2(0.5f, 0.5f));
-            var count = CreateText(canvas.transform, "DefeatedCount", "ENEMIES DEFEATED: 0", 44, TextAnchor.MiddleCenter);
+            var count = CreateText(canvas.transform, "DefeatedCount", "ENEMIES DEFEATED: {count}", 44, TextAnchor.MiddleCenter);
             SetRect(count.rectTransform, Vector2.zero, new Vector2(1000f, 100f), new Vector2(0.5f, 0.5f));
             var prompt = CreateText(canvas.transform, "Prompt", "PRESS SPACE TO RETURN TO TITLE", 30, TextAnchor.MiddleCenter);
             SetRect(prompt.rectTransform, new Vector2(0f, -190f), new Vector2(1000f, 80f), new Vector2(0.5f, 0.5f));
@@ -350,12 +350,15 @@ namespace HammerGame.Integration.Editor
             CreateCamera(new Color(0.09f, 0.025f, 0.035f, 1f), 6f);
             var canvas = CreateOverlayCanvas(root.transform, "GameOverCanvas");
             var title = CreateText(canvas.transform, "GameOverTitle", "GAME OVER", 86, TextAnchor.MiddleCenter);
+            title.color = new Color(1f, 0.3f, 0.35f, 1f);
             SetRect(title.rectTransform, new Vector2(0f, 190f), new Vector2(1000f, 160f), new Vector2(0.5f, 0.5f));
-            var titleOption = CreateText(canvas.transform, "TitleOption", "> TITLE <", 44, TextAnchor.MiddleCenter);
+            var titleOption = CreateText(canvas.transform, "TitleOption", "TITLE", 44, TextAnchor.MiddleCenter);
             SetRect(titleOption.rectTransform, new Vector2(0f, -20f), new Vector2(700f, 80f), new Vector2(0.5f, 0.5f));
             var retryOption = CreateText(canvas.transform, "RetryOption", "RETRY", 44, TextAnchor.MiddleCenter);
             SetRect(retryOption.rectTransform, new Vector2(0f, -120f), new Vector2(700f, 80f), new Vector2(0.5f, 0.5f));
             var prompt = CreateText(canvas.transform, "Prompt", "W / S : SELECT    ENTER / SPACE : CONFIRM", 26, TextAnchor.MiddleCenter);
+            prompt.color = new Color(0.75f, 0.75f, 0.8f, 1f);
+            prompt.raycastTarget = false;
             SetRect(prompt.rectTransform, new Vector2(0f, -260f), new Vector2(1000f, 70f), new Vector2(0.5f, 0.5f));
 
             var fader = BuildSceneFader(canvas.transform);
