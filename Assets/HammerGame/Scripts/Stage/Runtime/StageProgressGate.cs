@@ -37,13 +37,13 @@ namespace HammerGame.Stage
             }
         }
 
-        [ContextMenu("Allow Progress")]
+        [ContextMenu("進行を許可")]
         public void AllowProgress()
         {
             SetProgressAllowed(true);
         }
 
-        [ContextMenu("Block Progress")]
+        [ContextMenu("進行を禁止")]
         public void BlockProgress()
         {
             SetProgressAllowed(false);

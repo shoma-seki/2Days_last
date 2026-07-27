@@ -2,7 +2,8 @@
   "name": "HammerGame.Integration.EditModeTests",
   "rootNamespace": "HammerGame.Integration.Tests",
   "references": [
-    "HammerGame.Integration"
+    "HammerGame.Integration",
+    "HammerGame.Player"
   ],
   "includePlatforms": [
     "Editor"

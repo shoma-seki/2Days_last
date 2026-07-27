@@ -88,7 +88,7 @@ namespace HammerGame.Integration.Editor
 
                 ConfigurePlayerPrefab(inputThrows, deaths, respawns, stageState);
                 ConfigureStageAssets();
-                ConfigureCameraPrefab(directedThrows, deaths, respawns);
+                ConfigureCameraPrefab(inputThrows, directedThrows, deaths, respawns);
                 BuildGameScene(inputThrows, directedThrows, transitions, deaths, respawns, stageState);
                 BuildTitleScene(inputThrows);
                 BuildClearScene();
@@ -203,7 +203,8 @@ namespace HammerGame.Integration.Editor
         }
 
         private static void ConfigureCameraPrefab(
-            HammerThrowEventChannel throws,
+            HammerThrowEventChannel inputThrows,
+            HammerThrowEventChannel directedThrows,
             PlayerDeathEventChannel deaths,
             RespawnEventChannel respawns)
         {
@@ -212,11 +213,12 @@ namespace HammerGame.Integration.Editor
             try
             {
                 var rig = root.GetComponent<CameraRig2D>();
-                Set(rig, "hammerThrowEvents", throws);
+                Set(rig, "hammerThrowEvents", directedThrows);
                 Set(rig, "playerDeathEvents", deaths);
                 Set(rig, "respawnEvents", respawns);
                 var crosshair = root.GetComponentInChildren<LandingCrosshair2D>(true);
-                Set(crosshair, "hammerThrowEvents", throws);
+                Set(crosshair, "hammerThrowEvents", inputThrows);
+                Set(crosshair, "correctedThrowEvents", directedThrows);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally
@@ -237,6 +239,11 @@ namespace HammerGame.Integration.Editor
             scene.name = "GameScene";
 
             var gameRoot = new GameObject("GameRoot");
+            var throwFeedback = gameRoot.AddComponent<BossThrowOpportunityFeedback>();
+            Set(
+                throwFeedback,
+                "promptFont",
+                AssetDatabase.LoadAssetAtPath<Font>("Assets/HammerGame/x8y12pxDenkiChip.ttf"));
             var playerRig = InstantiatePrefab("Assets/HammerGame/Prefabs/Player/PlayerRig.prefab", gameRoot.transform, "PlayerRig");
             var stageRig = InstantiatePrefab(StagePrefabs + "/StageMainRig.prefab", gameRoot.transform, "StageSystems");
             var cameraRig = InstantiatePrefab("Assets/HammerGame/Prefabs/Camera/HammerCameraRig.prefab", gameRoot.transform, "CameraRig");
@@ -265,7 +272,8 @@ namespace HammerGame.Integration.Editor
             Set(cameraController, "playerDeathEvents", deaths);
             Set(cameraController, "respawnEvents", respawns);
             var crosshair = cameraRig.GetComponentInChildren<LandingCrosshair2D>(true);
-            Set(crosshair, "hammerThrowEvents", directedThrows);
+            Set(crosshair, "hammerThrowEvents", inputThrows);
+            Set(crosshair, "correctedThrowEvents", directedThrows);
             Set(crosshair, "hammerBodyOverride", hammerBody);
 
             var mainCamera = cameraRig.GetComponentInChildren<UnityEngine.Camera>(true);
@@ -281,6 +289,7 @@ namespace HammerGame.Integration.Editor
             Set(gameManager, "stageProgression", progression);
             Set(gameManager, "bossHealth", stageRig.GetComponentInChildren<BossHealthReceiver>(true));
             Set(gameManager, "sceneFader", sceneFader);
+            Set(gameManager, "gameBgmClip", Load<AudioClip>("Assets/HammerGame/Audio/H_bgm.mp3"));
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

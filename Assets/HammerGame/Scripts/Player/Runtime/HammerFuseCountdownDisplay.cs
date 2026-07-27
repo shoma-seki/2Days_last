@@ -6,11 +6,19 @@ namespace HammerGame.Player
     [DisallowMultipleComponent]
     public sealed class HammerFuseCountdownDisplay : MonoBehaviour
     {
-        [SerializeField] private HammerOrbitThrowController controller;
-        [SerializeField] private Text countdownText;
-        [SerializeField] private Color normalColor = Color.white;
-        [SerializeField] private Color warningColor = new Color(1f, 0.2f, 0.15f, 1f);
-        [SerializeField, Min(0)] private int warningAtSeconds = 3;
+        [Header("参照")]
+        [SerializeField, Tooltip("爆発までの残り時間を取得するコントローラーです。")]
+        private HammerOrbitThrowController controller;
+        [SerializeField, Tooltip("爆発までの秒数を表示するTextです。位置はこのTextの親にあるRectTransformから変更できます。")]
+        private Text countdownText;
+
+        [Header("表示")]
+        [SerializeField, Tooltip("通常時の文字色です。")]
+        private Color normalColor = Color.white;
+        [SerializeField, Tooltip("残り時間が警告秒数以下になったときの文字色です。")]
+        private Color warningColor = new Color(1f, 0.2f, 0.15f, 1f);
+        [SerializeField, Min(0), Tooltip("文字色を警告色へ切り替える残り秒数です。")]
+        private int warningAtSeconds = 3;
 
         private GameObject generatedCanvas;
         private int lastDisplayedSeconds = int.MinValue;

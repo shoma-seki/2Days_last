@@ -170,11 +170,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 67fa8cf5e2cf6ef41a46a379b7a4ffea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.Enemies.EnemyHealthReceiver
-  maximumHealth: 2
+  maximumHealth: 1
   disableCollidersOnDefeat: 1
   defeated:
     m_PersistentCalls:
       m_Calls: []
+  hideRenderersOnDefeat: 1
+  bloodSplatterSize: 5
+  damageClip: {fileID: 8300000, guid: 03b293e15b3c4a9458ffeb75d20e2969, type: 3}
+  damageAudioSource: {fileID: 0}
 --- !u!114 &6995048952017777708
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -188,10 +192,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.Enemies.EnemyMeleeAttack2D
   reach: 1
-  radius: 0.45
+  radius: 0.7
   targetLayers:
     serializedVersion: 2
-    m_Bits: 192
+    m_Bits: 256
   damageKind: enemy-melee
 --- !u!114 &3103255409133722585
 MonoBehaviour:
@@ -208,7 +212,8 @@ MonoBehaviour:
   target: {fileID: 0}
   pursuitRange: 9
   attackRange: 1
-  movementSpeed: 3.2
+  minimumDistance: 2.5
+  movementSpeed: 7
   obstacleLayers:
     serializedVersion: 2
     m_Bits: 64
@@ -217,4 +222,4 @@ MonoBehaviour:
   maximumVisitedNodes: 384
   repathInterval: 0.3
   attack: {fileID: 6995048952017777708}
-  attackCooldown: 1.1
+  attackCooldown: 0.5

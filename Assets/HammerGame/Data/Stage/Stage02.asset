@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Stage02
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.StageDefinition
   stageId: stage-02
-  contentPrefab: {fileID: 4931537670520722286, guid: 9c49ddf43a3a9bb40b5ea44f3246a2bc, type: 3}
+  contentPrefab: {fileID: 4931537670520722286, guid: cdaa999e3e3685d4ebfd886c0a5f1259, type: 3}
   fallbackPlayerStart: {x: -5, y: 1.5}
   fallbackBossAimOrigin: {x: 0, y: 0}
   fallbackBossThrowRadius: 12

@@ -14,6 +14,8 @@ namespace HammerGame.Stage.Enemies
         private float pursuitRange = 10f;
         [SerializeField, Min(0f), Tooltip("この距離以内にPlayerが入ると移動を止めて攻撃します。")]
         private float attackRange = 1.5f;
+        [SerializeField, Min(0f), Tooltip("Playerにハンマー制御がない場合に使う最小距離です。通常はハンマーの周回半径を自動で使用します。")]
+        private float minimumDistance = 2.5f;
 
         [Header("移動・経路探索")]
         [SerializeField, Min(0f), Tooltip("敵の移動速度です。")]
@@ -39,6 +41,7 @@ namespace HammerGame.Stage.Enemies
         private readonly List<Vector2> path = new List<Vector2>();
         private Rigidbody2D body;
         private PlayerLifeRespawnBridge playerLife;
+        private HammerOrbitThrowController hammerController;
         private float nextPathTime;
         private float nextAttackTime;
         private int pathIndex;
@@ -66,21 +69,25 @@ namespace HammerGame.Stage.Enemies
 
             var toTarget = (Vector2)target.position - body.position;
             var distance = toTarget.magnitude;
+            if (toTarget.sqrMagnitude > 0.0001f)
+            {
+                Face(toTarget.normalized);
+            }
+
             if (distance > pursuitRange)
             {
                 path.Clear();
                 return;
             }
 
-            if (toTarget.sqrMagnitude > 0.0001f)
-            {
-                Face(toTarget.normalized);
-            }
-
             if (distance <= attackRange)
             {
-                path.Clear();
                 TryAttack();
+            }
+
+            if (distance <= ResolveStoppingDistance())
+            {
+                path.Clear();
                 return;
             }
 
@@ -91,6 +98,7 @@ namespace HammerGame.Stage.Enemies
         {
             target = newTarget;
             playerLife = target != null ? target.GetComponentInParent<PlayerLifeRespawnBridge>() : null;
+            hammerController = target != null ? target.GetComponentInParent<HammerOrbitThrowController>() : null;
             path.Clear();
         }
 
@@ -99,12 +107,26 @@ namespace HammerGame.Stage.Enemies
             if (target != null)
             {
                 playerLife = playerLife != null ? playerLife : target.GetComponentInParent<PlayerLifeRespawnBridge>();
+                hammerController = hammerController != null
+                    ? hammerController
+                    : target.GetComponentInParent<HammerOrbitThrowController>();
                 return playerLife != null;
             }
 
             playerLife = FindFirstObjectByType<PlayerLifeRespawnBridge>();
             target = playerLife != null ? playerLife.transform : null;
+            hammerController = target != null ? target.GetComponentInParent<HammerOrbitThrowController>() : null;
             return target != null;
+        }
+
+        private float ResolveMinimumDistance()
+        {
+            return hammerController != null ? hammerController.OrbitRadius : minimumDistance;
+        }
+
+        private float ResolveStoppingDistance()
+        {
+            return attack is EnemyProjectileAttack2D ? attackRange : ResolveMinimumDistance();
         }
 
         private void FollowTarget()
@@ -148,17 +170,29 @@ namespace HammerGame.Stage.Enemies
                 return;
             }
 
+            var maximumStep = movementSpeed * Time.fixedDeltaTime;
+            if (target != null)
+            {
+                var distanceToTarget = Vector2.Distance(body.position, target.position);
+                maximumStep = Mathf.Min(maximumStep, Mathf.Max(0f, distanceToTarget - ResolveStoppingDistance()));
+            }
+
+            if (maximumStep <= 0f)
+            {
+                return;
+            }
+
             direction.Normalize();
-            Face(direction);
-            body.MovePosition(body.position + direction * (movementSpeed * Time.fixedDeltaTime));
+            body.MovePosition(body.position + direction * maximumStep);
         }
 
         private void Face(Vector2 direction)
         {
             facingDirection = direction;
             var scale = transform.localScale;
-            scale.x = Mathf.Abs(scale.x) * (direction.x < 0f ? -1f : 1f);
+            scale.x = Mathf.Abs(scale.x);
             transform.localScale = scale;
+            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
         }
 
         private void TryAttack()
@@ -232,6 +266,7 @@ namespace HammerGame.Stage.Enemies
         {
             pursuitRange = Mathf.Max(0f, pursuitRange);
             attackRange = Mathf.Clamp(attackRange, 0f, pursuitRange);
+            minimumDistance = Mathf.Clamp(minimumDistance, 0f, pursuitRange);
             movementSpeed = Mathf.Max(0f, movementSpeed);
             pathCellSize = Mathf.Max(0.1f, pathCellSize);
             obstacleProbeRadius = Mathf.Max(0.05f, obstacleProbeRadius);

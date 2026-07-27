@@ -14,7 +14,7 @@ namespace HammerGame.Camera.Follow
     }
 
     [DisallowMultipleComponent]
-    public sealed class CameraRig2D : MonoBehaviour
+    public sealed class CameraRig2D : MonoBehaviour, IPlayerCameraReadiness
     {
         [Header("追従対象")]
         [SerializeField, Tooltip("通常時にカメラが追従するプレイヤーのTransformです。")]
@@ -45,6 +45,8 @@ namespace HammerGame.Camera.Follow
         private Vector2 framingOffset;
         [SerializeField, Tooltip("有効にするとTime Scaleが0でもカメラ追従を更新します。")]
         private bool useUnscaledTime;
+        [SerializeField, Min(0.001f), Tooltip("カメラがプレイヤーへの追従を完了したと判定する許容距離です。ステージメッセージの表示開始に使用します。")]
+        private float playerArrivalTolerance = 0.05f;
 
         [Header("プレイヤー進行方向の先読み")]
         [SerializeField, Min(0f), Tooltip("プレイヤーの進行方向へカメラを先行させる距離です。")]
@@ -76,6 +78,16 @@ namespace HammerGame.Camera.Follow
         [SerializeField, Min(0f), Tooltip("敵への命中時にカメラを寄せる量です。")]
         private float zoomAmount = 0.6f;
 
+        [Header("ボス投擲チャンス")]
+        [SerializeField, Min(0f), Tooltip("ボスへ投擲できる間にカメラを寄せる量です。")]
+        private float bossOpportunityZoomAmount = 0.45f;
+        [SerializeField, Min(0.01f), Tooltip("ボス投擲チャンス開始・終了時のズーム速度です。")]
+        private float bossOpportunityZoomSpeed = 8f;
+        [SerializeField, Min(0.02f), Tooltip("ボスへ投擲できる間に画面を揺らす間隔（秒）です。")]
+        private float bossOpportunityShakeInterval = 0.1f;
+        [SerializeField, Min(0f), Tooltip("ボスへ投擲できる間の画面シェイクの強さです。")]
+        private float bossOpportunityShakeStrength = 0.09f;
+
         private readonly CameraFollowState followState = new CameraFollowState();
         private Transform eventHammerTarget;
         private Vector3 smoothVelocity;
@@ -91,10 +103,41 @@ namespace HammerGame.Camera.Follow
         private float currentZoomStrength;
         private float zoomBaseSize;
         private bool zoomActive;
+        private bool bossOpportunityActive;
+        private bool bossOpportunityRestoring;
+        private float bossOpportunityBaseSize;
+        private float bossOpportunityShakeTimer;
+        private bool playerTransitionWaitActive;
 
         public CameraFollowMode Mode => followState.Mode;
         public Transform PlayerTarget { get => playerTarget; set => playerTarget = value; }
         public Transform HammerTargetOverride { get => hammerTargetOverride; set => hammerTargetOverride = value; }
+        public bool IsPlayerCameraReady
+        {
+            get
+            {
+                if (followState.Mode != CameraFollowMode.Player ||
+                    playerTarget == null ||
+                    !playerTarget.gameObject.activeInHierarchy)
+                {
+                    return false;
+                }
+
+                var desiredPosition = (Vector2)playerTarget.position + framingOffset + smoothedLookAhead;
+                var tolerance = Mathf.Max(0.001f, playerArrivalTolerance);
+                return ((Vector2)transform.position - desiredPosition).sqrMagnitude <= tolerance * tolerance;
+            }
+        }
+
+        public void BeginPlayerTransitionWait()
+        {
+            playerTransitionWaitActive = true;
+        }
+
+        public void EndPlayerTransitionWait()
+        {
+            playerTransitionWaitActive = false;
+        }
 
         private void OnEnable()
         {
@@ -128,8 +171,10 @@ namespace HammerGame.Camera.Follow
         private void OnDisable()
         {
             DamageFeedback.HammerHit -= ApplyHammerHitFeedback;
+            playerTransitionWaitActive = false;
             RestoreTimeScale();
             RestoreZoom();
+            RestoreBossOpportunityImmediately();
 
             if (hammerThrowEvents != null)
             {
@@ -152,8 +197,11 @@ namespace HammerGame.Camera.Follow
             var unscaledDeltaTime = Time.unscaledDeltaTime;
             UpdateHitStop(unscaledDeltaTime);
             UpdateZoom(unscaledDeltaTime);
+            UpdateBossOpportunityFeedback(unscaledDeltaTime);
 
-            var deltaTime = useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
+            var deltaTime = useUnscaledTime || playerTransitionWaitActive
+                ? Time.unscaledDeltaTime
+                : Time.deltaTime;
             var cameraPosition = transform.position;
             var followTarget = ResolveFollowTarget();
             if (deltaTime > 0f && followTarget != null)
@@ -333,6 +381,81 @@ namespace HammerGame.Camera.Follow
             followState.ResetToPlayer();
             eventHammerTarget = null;
             ResetPlayerMotionSample();
+        }
+
+        public void SetBossThrowOpportunityFeedback(bool active)
+        {
+            if (active == bossOpportunityActive && !bossOpportunityRestoring)
+            {
+                return;
+            }
+
+            if (active)
+            {
+                zoomCamera = zoomCamera != null
+                    ? zoomCamera
+                    : GetComponentInChildren<UnityEngine.Camera>(true);
+                ResolveAndConfigureImpulseComponents();
+                if (zoomCamera != null && zoomCamera.orthographic && !bossOpportunityActive)
+                {
+                    bossOpportunityBaseSize = zoomCamera.orthographicSize;
+                }
+
+                bossOpportunityActive = true;
+                bossOpportunityRestoring = false;
+                bossOpportunityShakeTimer = 0f;
+                return;
+            }
+
+            bossOpportunityActive = false;
+            bossOpportunityRestoring = true;
+        }
+
+        private void UpdateBossOpportunityFeedback(float unscaledDeltaTime)
+        {
+            if ((!bossOpportunityActive && !bossOpportunityRestoring) || zoomCamera == null || !zoomCamera.orthographic)
+            {
+                return;
+            }
+
+            var targetSize = bossOpportunityActive
+                ? Mathf.Max(0.01f, bossOpportunityBaseSize - bossOpportunityZoomAmount)
+                : bossOpportunityBaseSize;
+            var blend = 1f - Mathf.Exp(-bossOpportunityZoomSpeed * unscaledDeltaTime);
+            zoomCamera.orthographicSize = Mathf.Lerp(zoomCamera.orthographicSize, targetSize, blend);
+
+            if (bossOpportunityActive)
+            {
+                bossOpportunityShakeTimer -= unscaledDeltaTime;
+                if (bossOpportunityShakeTimer <= 0f && impulseSource != null && bossOpportunityShakeStrength > 0f)
+                {
+                    var direction = Random.insideUnitCircle.normalized;
+                    if (direction.sqrMagnitude <= Mathf.Epsilon)
+                    {
+                        direction = Vector2.down;
+                    }
+
+                    impulseSource.GenerateImpulseWithVelocity(direction * bossOpportunityShakeStrength);
+                    bossOpportunityShakeTimer = bossOpportunityShakeInterval;
+                }
+            }
+            else if (Mathf.Abs(zoomCamera.orthographicSize - bossOpportunityBaseSize) < 0.005f)
+            {
+                zoomCamera.orthographicSize = bossOpportunityBaseSize;
+                bossOpportunityRestoring = false;
+            }
+        }
+
+        private void RestoreBossOpportunityImmediately()
+        {
+            if ((bossOpportunityActive || bossOpportunityRestoring) && zoomCamera != null && zoomCamera.orthographic)
+            {
+                zoomCamera.orthographicSize = bossOpportunityBaseSize;
+            }
+
+            bossOpportunityActive = false;
+            bossOpportunityRestoring = false;
+            bossOpportunityShakeTimer = 0f;
         }
 
         private Transform ResolveFollowTarget()

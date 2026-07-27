@@ -9,12 +9,15 @@ namespace HammerGame.Camera.Prediction
     public sealed class LandingCrosshair2D : MonoBehaviour
     {
         [Header("イベント参照")]
-        [SerializeField, Tooltip("ボス向けハンマー投擲の開始・終了を受信するイベントです。")]
+        [SerializeField, Tooltip("通常のハンマー投擲の開始・終了を受信するイベントです。")]
         private HammerThrowEventChannel hammerThrowEvents;
+        [SerializeField, Tooltip("ボス方向などへ補正された投擲を受信するイベントです。未設定でも通常投擲のレティクルは表示されます。")]
+        private HammerThrowEventChannel correctedThrowEvents;
 
         [Header("投擲元")]
         [SerializeField, Tooltip("着地点予測に使用するハンマーのRigidbody2Dです。")]
         private Rigidbody2D hammerBodyOverride;
+
         [SerializeField, Min(0f), Tooltip("Rigidbody2Dから速度を取得できない場合に使う仮の初速です。")]
         private float fallbackLaunchSpeed = 15f;
         [SerializeField, Min(0.01f), Tooltip("投擲イベントに距離情報がない場合に使う仮の飛行時間です。")]
@@ -47,12 +50,13 @@ namespace HammerGame.Camera.Prediction
         private int sortingOrder = 100;
         [SerializeField, Tooltip("衝突地点が見つからない場合も最大予測位置へマーカーを表示します。")]
         private bool showMaximumRangeWhenNoHit = true;
-
         private readonly PhysicsTrajectoryCollisionQuery2D collisionQuery = new PhysicsTrajectoryCollisionQuery2D();
         private Rigidbody2D activeBody;
         private Transform activeRoot;
+        private Vector2 predictionOrigin;
         private Vector2 eventPosition;
         private Vector2 eventVelocity;
+        private float expectedDistance;
         private bool predictionActive;
         private bool hasPrediction;
         private Sprite generatedSprite;
@@ -75,6 +79,12 @@ namespace HammerGame.Camera.Prediction
             {
                 hammerThrowEvents.Raised += OnHammerThrow;
             }
+
+            if (correctedThrowEvents != null && correctedThrowEvents != hammerThrowEvents)
+            {
+                correctedThrowEvents.Raised += OnHammerThrow;
+            }
+
         }
 
         private void OnDisable()
@@ -82,6 +92,11 @@ namespace HammerGame.Camera.Prediction
             if (hammerThrowEvents != null)
             {
                 hammerThrowEvents.Raised -= OnHammerThrow;
+            }
+
+            if (correctedThrowEvents != null && correctedThrowEvents != hammerThrowEvents)
+            {
+                correctedThrowEvents.Raised -= OnHammerThrow;
             }
 
             predictionActive = false;
@@ -113,17 +128,35 @@ namespace HammerGame.Camera.Prediction
             var velocity = activeBody != null && activeBody.linearVelocity.sqrMagnitude >= minimumVelocity * minimumVelocity
                 ? activeBody.linearVelocity
                 : eventVelocity;
-            var gravity = useProjectGravity ? Physics2D.gravity * (activeBody != null ? activeBody.gravityScale : 1f) : customGravity;
+            if (expectedDistance > 0f && eventVelocity.sqrMagnitude > 0f)
+            {
+                // ハンマーはゲーム側で直線移動させるため、物理速度の向きではなく投擲イベントの補正済み方向を優先する。
+                velocity = eventVelocity.normalized * Mathf.Max(velocity.magnitude, eventVelocity.magnitude);
+            }
 
-            LastPrediction = TrajectoryPredictor2D.Predict(
-                origin,
-                velocity,
-                gravity,
-                predictionStep,
-                maximumPredictionTime,
-                collisionLayers,
-                activeRoot,
-                collisionQuery);
+            var gravity = useProjectGravity ? Physics2D.gravity * (activeBody != null ? activeBody.gravityScale : 1f) : customGravity;
+            var predictionTime = maximumPredictionTime;
+            if (expectedDistance > 0f)
+            {
+                var travelledDistance = Vector2.Distance(predictionOrigin, origin);
+                var remainingDistance = Mathf.Max(0f, expectedDistance - travelledDistance);
+                var speed = velocity.magnitude;
+                predictionTime = speed >= minimumVelocity
+                    ? Mathf.Min(maximumPredictionTime, remainingDistance / speed)
+                    : 0f;
+            }
+
+            LastPrediction = predictionTime > 0f
+                ? TrajectoryPredictor2D.Predict(
+                    origin,
+                    velocity,
+                    gravity,
+                    predictionStep,
+                    predictionTime,
+                    collisionLayers,
+                    activeRoot,
+                    collisionQuery)
+                : new TrajectoryPredictionResult(origin, 0f, false);
             hasPrediction = true;
 
             transform.position = new Vector3(LastPrediction.Point.x, LastPrediction.Point.y, transform.position.z);
@@ -139,11 +172,13 @@ namespace HammerGame.Camera.Prediction
                     activeBody = ResolveBody(throwEvent.Source);
                     activeRoot = activeBody != null ? activeBody.transform.root : throwEvent.Source != null ? throwEvent.Source.transform.root : null;
                     eventPosition = throwEvent.Position;
+                    predictionOrigin = throwEvent.Position;
                     var direction = throwEvent.Direction.sqrMagnitude > 0f ? throwEvent.Direction.normalized : Vector2.right;
                     var inferredSpeed = throwEvent.ExpectedDistance > 0f
                         ? throwEvent.ExpectedDistance / Mathf.Max(0.01f, fallbackFlightTime)
                         : fallbackLaunchSpeed;
                     eventVelocity = direction * inferredSpeed;
+                    expectedDistance = throwEvent.ExpectedDistance;
                     predictionActive = true;
                     hasPrediction = false;
                     break;
@@ -155,6 +190,7 @@ namespace HammerGame.Camera.Prediction
                     hasPrediction = false;
                     activeBody = null;
                     activeRoot = null;
+                    expectedDistance = 0f;
                     SetVisible(false);
                     break;
             }

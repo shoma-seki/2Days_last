@@ -35,6 +35,13 @@ namespace HammerGame.Core.Flow
         void SetCurrentStage(string stageId);
     }
 
+    public interface IPlayerCameraReadiness
+    {
+        bool IsPlayerCameraReady { get; }
+        void BeginPlayerTransitionWait();
+        void EndPlayerTransitionWait();
+    }
+
     public enum HammerThrowPhase
     {
         Started,

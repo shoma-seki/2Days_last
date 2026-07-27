@@ -35,8 +35,18 @@ namespace HammerGame.Stage
         private string damageKind = "hammer-distance";
         [SerializeField, Tooltip("ボス方向へ補正された投擲イベントを受信するアセットです。")]
         private HammerThrowEventChannel directedThrowEvents;
-        [SerializeField, Tooltip("投擲イベントのどの段階でボスへダメージを与えるかを指定します。通常はImpactedです。")]
-        private HammerThrowPhase damagePhase = HammerThrowPhase.Impacted;
+        [SerializeField, Tooltip("ボス向けハンマーが爆発した段階でダメージを与えます。")]
+        private HammerThrowPhase damagePhase = HammerThrowPhase.Exploded;
+
+        [Header("血しぶき")]
+        [SerializeField, Min(0.01f), Tooltip("撃破時に表示する血しぶきの大きさです。1で標準サイズになります。")]
+        private float bloodSplatterSize = 1f;
+
+        [Header("効果音")]
+        [SerializeField, Tooltip("ボスがダメージを受けたときに再生する音です。")]
+        private AudioClip damageClip;
+        [SerializeField, Tooltip("ダメージ音を再生するAudioSourceです。未設定時は自動作成します。")]
+        private AudioSource damageAudioSource;
 
         [Header("通知イベント")]
         [SerializeField, Tooltip("HP変化時に現在HPと最大HPを通知します。HUDや演出に使用できます。")]
@@ -65,6 +75,11 @@ namespace HammerGame.Stage
 
         private void Awake()
         {
+            if (damageAudioSource == null)
+            {
+                damageAudioSource = gameObject.AddComponent<AudioSource>();
+                damageAudioSource.playOnAwake = false;
+            }
             if (restoreOnAwake || !initialized)
             {
                 RestoreFullHealth();
@@ -125,13 +140,18 @@ namespace HammerGame.Stage
 
             var applied = Mathf.Min(currentHealth, damage.Amount);
             currentHealth -= applied;
+            if (damageClip != null && damageAudioSource != null)
+            {
+                damageAudioSource.PlayOneShot(damageClip);
+            }
             NotifyHealthChanged();
             var isDepleted = currentHealth <= 0f;
             if (isDepleted)
             {
                 bloodDecal = BloodSplatterDecal.Spawn(
                     damage.HitPoint == default ? (Vector2)transform.position : damage.HitPoint,
-                    damage.Direction);
+                    damage.Direction,
+                    bloodSplatterSize);
                 depleted.Invoke();
                 Depleted?.Invoke();
             }
@@ -139,7 +159,7 @@ namespace HammerGame.Stage
             return DamageResult.Applied(applied, isDepleted);
         }
 
-        [ContextMenu("Restore Full Health")]
+        [ContextMenu("HPを全回復")]
         public void RestoreFullHealth()
         {
             if (bloodDecal != null)
@@ -182,6 +202,7 @@ namespace HammerGame.Stage
             maximumDistance = Mathf.Max(minimumDistance + 0.01f, maximumDistance);
             minimumDamage = Mathf.Max(0f, minimumDamage);
             maximumDamage = Mathf.Max(0f, maximumDamage);
+            bloodSplatterSize = Mathf.Max(0.01f, bloodSplatterSize);
         }
     }
 }

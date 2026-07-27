@@ -302,7 +302,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d114c1af49594004696b6d6d59602350, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Camera::HammerGame.Camera.Prediction.LandingCrosshair2D
-  hammerThrowEvents: {fileID: 11400000, guid: 4419132e1df64e14996c4c6f4766234c, type: 2}
+  hammerThrowEvents: {fileID: 11400000, guid: efe01e8f96e778e40a0073e723dd33e9, type: 2}
+  correctedThrowEvents: {fileID: 11400000, guid: 4419132e1df64e14996c4c6f4766234c, type: 2}
   hammerBodyOverride: {fileID: 0}
   fallbackLaunchSpeed: 15
   fallbackFlightTime: 1

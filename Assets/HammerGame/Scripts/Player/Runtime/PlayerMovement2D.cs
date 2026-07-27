@@ -40,7 +40,7 @@ namespace HammerGame.Player
 
         private void Update()
         {
-            moveInput = moveAction != null ? moveAction.action.ReadValue<Vector2>() : ReadKeyboard();
+            moveInput = ReadMoveInput();
             moveInput = Vector2.ClampMagnitude(moveInput, 1f);
             if (moveInput.sqrMagnitude > 0.0001f)
             {
@@ -51,6 +51,21 @@ namespace HammerGame.Player
         private void FixedUpdate()
         {
             body.MovePosition(body.position + moveInput * (movementSpeed * Time.fixedDeltaTime));
+        }
+
+        private Vector2 ReadMoveInput()
+        {
+            var actionInput = moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+            var fallbackInput = ReadFallbackInput();
+            return actionInput.sqrMagnitude >= fallbackInput.sqrMagnitude ? actionInput : fallbackInput;
+        }
+
+        private static Vector2 ReadFallbackInput()
+        {
+            var keyboardInput = ReadKeyboard();
+            var gamepad = Gamepad.current;
+            var gamepadInput = gamepad != null ? gamepad.leftStick.ReadValue() : Vector2.zero;
+            return gamepadInput.sqrMagnitude > keyboardInput.sqrMagnitude ? gamepadInput : keyboardInput;
         }
 
         private static Vector2 ReadKeyboard()

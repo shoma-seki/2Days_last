@@ -17,6 +17,16 @@ namespace HammerGame.Stage.Enemies
         [SerializeField, Tooltip("撃破時に敵のRendererを非表示にします。")]
         private bool hideRenderersOnDefeat = true;
 
+        [Header("血しぶき")]
+        [SerializeField, Min(0.01f), Tooltip("撃破時に表示する血しぶきの大きさです。1で標準サイズになります。")]
+        private float bloodSplatterSize = 1f;
+
+        [Header("効果音")]
+        [SerializeField, Tooltip("敵がダメージを受けたときに再生する音です。")]
+        private AudioClip damageClip;
+        [SerializeField, Tooltip("ダメージ音を再生するAudioSourceです。未設定時は自動作成します。")]
+        private AudioSource damageAudioSource;
+
         private float currentHealth;
         private GameObject bloodDecal;
 
@@ -27,6 +37,11 @@ namespace HammerGame.Stage.Enemies
 
         private void Awake()
         {
+            if (damageAudioSource == null)
+            {
+                damageAudioSource = gameObject.AddComponent<AudioSource>();
+                damageAudioSource.playOnAwake = false;
+            }
             RestoreFullHealth();
         }
 
@@ -39,12 +54,17 @@ namespace HammerGame.Stage.Enemies
 
             var applied = Mathf.Min(currentHealth, damage.Amount);
             currentHealth -= applied;
+            if (damageClip != null && damageAudioSource != null)
+            {
+                damageAudioSource.PlayOneShot(damageClip);
+            }
             var isDefeated = currentHealth <= 0f;
             if (isDefeated)
             {
                 bloodDecal = BloodSplatterDecal.Spawn(
                     damage.HitPoint == default ? (Vector2)transform.position : damage.HitPoint,
-                    damage.Direction);
+                    damage.Direction,
+                    bloodSplatterSize);
 
                 foreach (var behaviour in GetComponents<EnemyBrain2D>())
                 {
@@ -105,6 +125,7 @@ namespace HammerGame.Stage.Enemies
         private void OnValidate()
         {
             maximumHealth = Mathf.Max(0.01f, maximumHealth);
+            bloodSplatterSize = Mathf.Max(0.01f, bloodSplatterSize);
         }
     }
 }

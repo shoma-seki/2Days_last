@@ -7,4 +7,5 @@ namespace HammerGame.Core.Events
     public sealed class RespawnEventChannel : GameEventChannel<RespawnRequest>
     {
     }
+
 }

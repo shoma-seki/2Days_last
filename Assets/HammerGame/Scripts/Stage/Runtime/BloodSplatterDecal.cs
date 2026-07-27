@@ -15,11 +15,12 @@ namespace HammerGame.Stage
         private const float MaximumSideOffset = 0.35f;
         private const float MaximumAngleVariation = 12f;
         private const float Lifetime = 20f;
-        private const int SortingOrder = 5;
+        // ステージの地面（Order in Layer = -97）の直後に描画する。
+        private const int SortingOrder = -96;
 
         private static Sprite[] sprites;
 
-        public static GameObject Spawn(Vector2 position, Vector2 direction)
+        public static GameObject Spawn(Vector2 position, Vector2 direction, float sizeMultiplier = 1f)
         {
             if (sprites == null || sprites.Length == 0)
             {
@@ -62,7 +63,7 @@ namespace HammerGame.Stage
                     0f,
                     angle + Random.Range(-MaximumAngleVariation, MaximumAngleVariation));
 
-                var scale = Random.Range(MinimumScale, MaximumScale);
+                var scale = Random.Range(MinimumScale, MaximumScale) * Mathf.Max(0.01f, sizeMultiplier);
                 decal.transform.localScale = new Vector3(
                     scale,
                     Random.value < 0.5f ? scale : -scale,

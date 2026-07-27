@@ -2,7 +2,9 @@ using HammerGame.Core.Damage;
 using HammerGame.Player;
 using HammerGame.Stage.Enemies;
 using NUnit.Framework;
+using System.Reflection;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace HammerGame.Stage.Tests
 {
@@ -65,6 +67,40 @@ namespace HammerGame.Stage.Tests
         }
 
         [Test]
+        public void BossHealthDisplay_UpdatesSolidColorGaugeWithoutConfiguredSprite()
+        {
+            var bossObject = new GameObject("BossGaugeHealthTest");
+            var displayObject = new GameObject("BossGaugeDisplayTest");
+            var fillObject = new GameObject("BossGaugeFillTest");
+            try
+            {
+                displayObject.SetActive(false);
+                var health = bossObject.AddComponent<BossHealthReceiver>();
+                var fill = fillObject.AddComponent<Image>();
+                var display = displayObject.AddComponent<BossHealthDisplay>();
+                typeof(BossHealthDisplay)
+                    .GetField("healthSource", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.SetValue(display, health);
+                typeof(BossHealthDisplay)
+                    .GetField("immediateFill", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.SetValue(display, fill);
+
+                displayObject.SetActive(true);
+                health.ReceiveDamage(new DamageInfo(25f));
+
+                Assert.That(fill.sprite, Is.Not.Null);
+                Assert.That(fill.type, Is.EqualTo(Image.Type.Filled));
+                Assert.That(fill.fillAmount, Is.EqualTo(0.75f).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fillObject);
+                Object.DestroyImmediate(displayObject);
+                Object.DestroyImmediate(bossObject);
+            }
+        }
+
+        [Test]
         public void StageSequence_ResolvesCurrentAndNextInOrder()
         {
             var first = ScriptableObject.CreateInstance<StageDefinition>();
@@ -115,6 +151,40 @@ namespace HammerGame.Stage.Tests
         }
 
         [Test]
+        public void BossThrowDirection_UsesPlayerPositionForAreaCheckAndHammerPositionForAim()
+        {
+            var bridgeObject = new GameObject("BossThrowBridgeTest");
+            var areaObject = new GameObject("BossThrowBoxTest");
+            var bossObject = new GameObject("BossTargetTest");
+            try
+            {
+                var bridge = bridgeObject.AddComponent<BossThrowAimBridge>();
+                var area = areaObject.AddComponent<BoxCollider2D>();
+                area.size = new Vector2(4f, 2f);
+                bridge.SetThrowArea(area);
+                bossObject.transform.position = new Vector2(10f, 5f);
+                typeof(BossThrowAimBridge)
+                    .GetField("bossTarget", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.SetValue(bridge, bossObject.transform);
+                Physics2D.SyncTransforms();
+
+                var resolved = bridge.TryResolveBossDirection(
+                    Vector2.zero,
+                    new Vector2(0f, 3f),
+                    out var direction);
+
+                Assert.That(resolved, Is.True);
+                Assert.That(direction, Is.EqualTo(new Vector2(10f, 2f).normalized));
+            }
+            finally
+            {
+                Object.DestroyImmediate(bossObject);
+                Object.DestroyImmediate(areaObject);
+                Object.DestroyImmediate(bridgeObject);
+            }
+        }
+
+        [Test]
         public void GridPathfinder_RoutesAroundBlockedCells()
         {
             var path = GridPathfinder2D.FindPath(
@@ -150,6 +220,31 @@ namespace HammerGame.Stage.Tests
             }
             finally
             {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void GameplayPause_DoesNotRestoreTransientHitStopTimeScale()
+        {
+            var originalTimeScale = Time.timeScale;
+            var gameObject = new GameObject("StagePauseTimeScaleTest");
+            try
+            {
+                var controller = gameObject.AddComponent<StageProgressionController>();
+                var setGameplayPaused = typeof(StageProgressionController)
+                    .GetMethod("SetGameplayPaused", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(setGameplayPaused, Is.Not.Null);
+
+                Time.timeScale = 0f;
+                setGameplayPaused.Invoke(controller, new object[] { true, 0f });
+                setGameplayPaused.Invoke(controller, new object[] { false, 0f });
+
+                Assert.That(Time.timeScale, Is.EqualTo(1f));
+            }
+            finally
+            {
+                Time.timeScale = originalTimeScale;
                 Object.DestroyImmediate(gameObject);
             }
         }

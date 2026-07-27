@@ -34,6 +34,7 @@ namespace HammerGame.Stage
         private BoxCollider2D activeThrowArea;
         private readonly HashSet<GameObject> bossAimedSources = new HashSet<GameObject>();
         private readonly Dictionary<GameObject, Vector2> throwOrigins = new Dictionary<GameObject, Vector2>();
+        private readonly Dictionary<GameObject, Vector2> throwAreaCheckPositions = new Dictionary<GameObject, Vector2>();
 
         public Vector2Event BossDirectionResolved => bossDirectionResolved;
         public HammerThrowEventChannel DirectedThrowEvents => directedThrowEvents;
@@ -92,7 +93,15 @@ namespace HammerGame.Stage
 
         public bool TryResolveBossDirection(Vector2 throwPosition, out Vector2 direction)
         {
-            if (bossTarget == null || !IsInsideBossThrowArea(throwPosition))
+            return TryResolveBossDirection(throwPosition, throwPosition, out direction);
+        }
+
+        public bool TryResolveBossDirection(
+            Vector2 areaCheckPosition,
+            Vector2 throwPosition,
+            out Vector2 direction)
+        {
+            if (bossTarget == null || !IsInsideBossThrowArea(areaCheckPosition))
             {
                 direction = Vector2.zero;
                 return false;
@@ -109,10 +118,29 @@ namespace HammerGame.Stage
                 return;
             }
 
+            // Startedはプレイヤー（回転軸）の位置、Releasedは回転中のハンマー位置を持つ。
+            // エリア判定にReleasedを使うと、回転角によってハンマーだけが範囲外になり補正が不安定になる。
+            if (payload.Phase == HammerThrowPhase.Started && payload.Source != null)
+            {
+                throwAreaCheckPositions[payload.Source] = payload.Position;
+            }
+
             if (payload.Phase == redirectPhase)
             {
-                if (!TryResolveBossDirection(payload.Position, out var resolvedDirection))
+                var areaCheckPosition = payload.Position;
+                if (payload.Source != null &&
+                    throwAreaCheckPositions.TryGetValue(payload.Source, out var startedPosition))
                 {
+                    areaCheckPosition = startedPosition;
+                }
+
+                if (!TryResolveBossDirection(areaCheckPosition, payload.Position, out var resolvedDirection))
+                {
+                    if (payload.Source != null && payload.Phase == HammerThrowPhase.Released)
+                    {
+                        throwAreaCheckPositions.Remove(payload.Source);
+                    }
+
                     return;
                 }
 
@@ -120,6 +148,7 @@ namespace HammerGame.Stage
                 {
                     bossAimedSources.Add(payload.Source);
                     throwOrigins[payload.Source] = payload.Position;
+                    throwAreaCheckPositions.Remove(payload.Source);
                 }
 
                 RaiseDirected(payload, resolvedDirection);
@@ -142,12 +171,12 @@ namespace HammerGame.Stage
 
             RaiseDirected(payload, direction, distance);
 
-            if (payload.Phase == HammerThrowPhase.Impacted ||
-                payload.Phase == HammerThrowPhase.Exploded ||
+            if (payload.Phase == HammerThrowPhase.Exploded ||
                 payload.Phase == HammerThrowPhase.Cancelled)
             {
                 bossAimedSources.Remove(payload.Source);
                 throwOrigins.Remove(payload.Source);
+                throwAreaCheckPositions.Remove(payload.Source);
             }
         }
 

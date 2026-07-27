@@ -18,6 +18,12 @@ namespace HammerGame.Player
         [SerializeField, Tooltip("リスポーン要求をカメラやステージへ通知するイベントアセットです。")]
         private RespawnEventChannel respawnEvents;
 
+        [Header("効果音")]
+        [SerializeField, Tooltip("プレイヤーが死亡したときに再生する音です。")]
+        private AudioClip deathClip;
+        [SerializeField, Tooltip("死亡音を再生するAudioSourceです。未設定時は自動作成します。")]
+        private AudioSource deathAudioSource;
+
         private LifeState lifeState;
         private RespawnService respawnService;
         private HammerOrbitThrowController hammerController;
@@ -27,6 +33,11 @@ namespace HammerGame.Player
 
         private void Awake()
         {
+            if (deathAudioSource == null)
+            {
+                deathAudioSource = gameObject.AddComponent<AudioSource>();
+                deathAudioSource.playOnAwake = false;
+            }
             hammerController = GetComponent<HammerOrbitThrowController>();
             EnsureInitialized();
         }
@@ -111,6 +122,10 @@ namespace HammerGame.Player
 
         private void OnDied(DeathContext context)
         {
+            if (deathClip != null && deathAudioSource != null)
+            {
+                deathAudioSource.PlayOneShot(deathClip);
+            }
             hammerController?.ResetAfterDeath();
             deathEvents?.Raise(context);
             SynchronizeStage();
@@ -132,4 +147,5 @@ namespace HammerGame.Player
             }
         }
     }
+
 }

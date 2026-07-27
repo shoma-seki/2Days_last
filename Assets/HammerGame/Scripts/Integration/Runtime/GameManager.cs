@@ -15,15 +15,21 @@ namespace HammerGame.Integration
     [DefaultExecutionOrder(-1000)]
     public sealed class GameManager : MonoBehaviour
     {
-        [Header("Game Rules")]
+        [Header("ゲームルール")]
         [SerializeField, Min(1)] private int requiredStageClearCount = 2;
         [SerializeField] private StageProgressionController stageProgression;
         [SerializeField] private BossHealthReceiver bossHealth;
 
-        [Header("Scene Flow")]
+        [Header("シーン遷移")]
         [SerializeField] private SceneFadeController sceneFader;
         [SerializeField] private string clearSceneName = "ClearScene";
         [SerializeField] private string gameOverSceneName = "GameOverScene";
+
+        [Header("BGM")]
+        [SerializeField, Tooltip("ゲームシーン中にループ再生するBGMです。")]
+        private AudioClip gameBgmClip;
+        [SerializeField, Tooltip("BGMを再生するAudioSourceです。未設定時は自動作成します。")]
+        private AudioSource bgmAudioSource;
 
         private int clearedStageCount;
         private bool runFinished;
@@ -48,10 +54,27 @@ namespace HammerGame.Integration
 
         private void Awake()
         {
+            ConfigureAndPlayBgm();
             ResolveReferences();
             GameRunKillCounter.BeginRun();
             stageProgression?.ResetToInitialStage();
             bossHealth?.RestoreFullHealth();
+        }
+
+        private void ConfigureAndPlayBgm()
+        {
+            if (bgmAudioSource == null)
+            {
+                bgmAudioSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            bgmAudioSource.playOnAwake = false;
+            bgmAudioSource.loop = true;
+            bgmAudioSource.clip = gameBgmClip;
+            if (gameBgmClip != null)
+            {
+                bgmAudioSource.Play();
+            }
         }
 
         private void OnEnable()
@@ -85,12 +108,18 @@ namespace HammerGame.Integration
             GameRunKillCounter.CommitStageClear();
             clearedStageCount++;
             var result = DetermineResult(clearedStageCount, RequiredStageClearCount, IsBossDefeated());
-            if (result == GameRunResult.Ongoing && stageProgression != null && stageProgression.TryAdvanceToNextStage())
+            if (result == GameRunResult.Ongoing)
             {
+                if (stageProgression != null && stageProgression.TryAdvanceToNextStage())
+                {
+                    return;
+                }
+
+                Debug.LogError("次のステージを読み込めません。Stage Sequence と必要クリア数の設定を確認してください。", this);
                 return;
             }
 
-            FinishRun(result == GameRunResult.Clear ? GameRunResult.Clear : GameRunResult.GameOver);
+            FinishRun(result);
         }
 
         private bool IsBossDefeated()

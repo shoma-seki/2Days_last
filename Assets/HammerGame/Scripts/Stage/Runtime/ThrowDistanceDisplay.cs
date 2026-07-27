@@ -14,9 +14,9 @@ namespace HammerGame.Stage
         private HammerThrowEventChannel throwEvents;
         [SerializeField, Tooltip("投擲距離を表示するTextです。")]
         private Text distanceText;
-        [SerializeField, Tooltip("距離数値の前に表示する文字列です。")]
+        [SerializeField, InspectorName("数値の前につけるテキスト"), Tooltip("距離数値の前に表示する文字列です。")]
         private string prefix = "DIST ";
-        [SerializeField, Tooltip("距離数値の後に表示する単位などの文字列です。")]
+        [SerializeField, InspectorName("数値の後ろにつけるテキスト"), Tooltip("距離数値の後に表示する単位などの文字列です。")]
         private string suffix = " m";
         [SerializeField, Tooltip("数値の表示形式です。例：0.0は小数第1位まで表示します。")]
         private string numberFormat = "0.0";

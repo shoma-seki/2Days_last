@@ -2,6 +2,7 @@
   "name": "HammerGame.Integration",
   "rootNamespace": "HammerGame.Integration",
   "references": [
+    "HammerGame.Camera",
     "HammerGame.Core",
     "HammerGame.Player",
     "HammerGame.Stage",

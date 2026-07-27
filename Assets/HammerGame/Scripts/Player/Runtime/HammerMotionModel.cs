@@ -34,14 +34,14 @@ namespace HammerGame.Player
     public sealed class HammerMotionModel
     {
         private readonly float initialSpinSpeed;
-        private readonly float spinAcceleration;
+        private readonly float spinSpeedIncrease;
         private readonly float maximumSpinSpeed;
         private readonly float poweredThreshold;
 
-        public HammerMotionModel(float initialSpinSpeed, float spinAcceleration, float maximumSpinSpeed, float poweredThreshold)
+        public HammerMotionModel(float initialSpinSpeed, float spinSpeedIncrease, float maximumSpinSpeed, float poweredThreshold)
         {
             this.initialSpinSpeed = Mathf.Max(0f, initialSpinSpeed);
-            this.spinAcceleration = Mathf.Max(0f, spinAcceleration);
+            this.spinSpeedIncrease = Mathf.Max(0f, spinSpeedIncrease);
             this.maximumSpinSpeed = Mathf.Max(this.initialSpinSpeed, maximumSpinSpeed);
             this.poweredThreshold = Mathf.Max(0f, poweredThreshold);
             SpinSpeed = this.initialSpinSpeed;
@@ -60,8 +60,18 @@ namespace HammerGame.Player
         public float TargetDistance { get; private set; }
         public float DistanceTravelled { get; private set; }
         public float AccumulatedThrowDistanceBonus { get; private set; }
+        public bool IsSpeedIncreaseUnlocked { get; private set; }
         public bool IsPowered => (State == HammerMotionState.Orbiting ? SpinSpeed : ThrowSpinSpeed) >= poweredThreshold;
         public float DamageMultiplier => IsPowered ? 2f : 1f;
+
+        public void SetSpeedIncreaseUnlocked(bool unlocked)
+        {
+            IsSpeedIncreaseUnlocked = unlocked;
+            if (State == HammerMotionState.Orbiting)
+            {
+                ResetSpinSpeed();
+            }
+        }
 
         public void TickOrbit(float deltaTime)
         {
@@ -70,7 +80,6 @@ namespace HammerGame.Player
                 return;
             }
 
-            SpinSpeed = Mathf.Min(maximumSpinSpeed, SpinSpeed + spinAcceleration * deltaTime);
             OrbitAngleDegrees = Mathf.Repeat(OrbitAngleDegrees + SpinSpeed * OrbitDirection * deltaTime, 360f);
         }
 
@@ -88,7 +97,7 @@ namespace HammerGame.Player
             ResetThrowDistanceBonus();
             DistanceTravelled = 0f;
             State = HammerMotionState.Flying;
-            ResetSpinSpeed();
+            SpinSpeed = initialSpinSpeed;
             return true;
         }
 
@@ -104,7 +113,9 @@ namespace HammerGame.Player
 
         public void ResetSpinSpeed()
         {
-            SpinSpeed = initialSpinSpeed;
+            SpinSpeed = IsSpeedIncreaseUnlocked
+                ? Mathf.Min(maximumSpinSpeed, initialSpinSpeed + spinSpeedIncrease)
+                : initialSpinSpeed;
         }
 
         public float TickFlight(float deltaTime, HammerThrowProfile profile)

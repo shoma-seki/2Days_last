@@ -11,18 +11,20 @@ namespace HammerGame.Player.Tests
     public sealed class HammerMotionModelTests
     {
         [Test]
-        public void Orbit_AcceleratesCapsAndDoublesDamageAtThreshold()
+        public void Orbit_IncreasesSpeedAfterDefeatRequirementAndCapsAtMaximum()
         {
-            var model = new HammerMotionModel(100f, 50f, 200f, 175f);
+            var model = new HammerMotionModel(100f, 150f, 200f, 175f);
 
-            model.TickOrbit(1f);
-            Assert.That(model.SpinSpeed, Is.EqualTo(150f));
+            model.TickOrbit(10f);
+            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
             Assert.That(model.DamageMultiplier, Is.EqualTo(1f));
 
-            model.TickOrbit(1f);
-            model.TickOrbit(10f);
+            model.SetSpeedIncreaseUnlocked(true);
             Assert.That(model.SpinSpeed, Is.EqualTo(200f));
             Assert.That(model.DamageMultiplier, Is.EqualTo(2f));
+
+            model.SetSpeedIncreaseUnlocked(false);
+            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
         }
 
         [Test]
@@ -44,7 +46,7 @@ namespace HammerGame.Player.Tests
                 InvokePrivate(controller, "UpdateHammerSprite");
                 Assert.That(renderer.sprite, Is.SameAs(normalSprite));
 
-                GetModel(controller).TickOrbit(1f);
+                GetModel(controller).SetSpeedIncreaseUnlocked(true);
                 InvokePrivate(controller, "UpdateHammerSprite");
                 Assert.That(renderer.sprite, Is.SameAs(fastSprite));
             }
@@ -95,7 +97,7 @@ namespace HammerGame.Player.Tests
         {
             var profile = CreateProfile(20f, 10f, 0.1f);
             var model = new HammerMotionModel(100f, 100f, 300f, 150f);
-            model.TickOrbit(1f);
+            model.SetSpeedIncreaseUnlocked(true);
 
             Assert.That(model.StartThrow(Vector2.right, profile), Is.True);
             Assert.That(model.SpinSpeed, Is.EqualTo(100f));
@@ -139,6 +141,27 @@ namespace HammerGame.Player.Tests
                 Assert.That(bridge.Kill(new DamageInfo(1f)), Is.True);
                 Assert.That(controller.SpinSpeed, Is.EqualTo(90f));
                 Assert.That(controller.AccumulatedThrowDistanceBonus, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void InterruptedThrow_RestoresHammerToOrbitWhenControllerIsDisabled()
+        {
+            var player = new GameObject("InterruptedThrowRecoveryTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var model = GetModel(controller);
+                Assert.That(model.StartThrow(Vector2.right, CreateProfile(5f, 10f, 0.1f)), Is.True);
+                Assert.That(model.Land(), Is.True);
+
+                InvokePrivate(controller, "OnDisable");
+
+                Assert.That(controller.State, Is.EqualTo(HammerMotionState.Orbiting));
             }
             finally
             {
@@ -315,7 +338,7 @@ namespace HammerGame.Player.Tests
         }
 
         [Test]
-        public void HammerAndTetherTouchingSameWall_ReverseOrbitOnlyOnce()
+        public void TetherWallContact_DoesNotReverseOrConsumeHammerContact()
         {
             var player = new GameObject("SharedWallContactPlayerTest");
             var wall = new GameObject("SharedWallContactObstacleTest");
@@ -327,6 +350,10 @@ namespace HammerGame.Player.Tests
                 var wallCollider = wall.AddComponent<BoxCollider2D>();
 
                 controller.HandleContact(HammerContactPart.Tether, wallCollider, Vector2.zero);
+
+                Assert.That(GetModel(controller).OrbitDirection, Is.EqualTo(1));
+                Assert.That(controller.RemainingFuseSeconds, Is.EqualTo(10f));
+
                 controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
                 controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
                 controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
@@ -337,6 +364,108 @@ namespace HammerGame.Player.Tests
             finally
             {
                 Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void MultipleWallCollidersHitTogether_ReverseOrbitOnlyOnce()
+        {
+            var player = new GameObject("MultipleWallContactPlayerTest");
+            var firstWall = new GameObject("FirstWallColliderTest");
+            var secondWall = new GameObject("SecondWallColliderTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "obstacleLayers", (LayerMask)(1 << 6));
+                firstWall.layer = 6;
+                secondWall.layer = 6;
+                var firstCollider = firstWall.AddComponent<BoxCollider2D>();
+                var secondCollider = secondWall.AddComponent<BoxCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, firstCollider, Vector2.zero);
+                controller.HandleContact(HammerContactPart.Hammer, secondCollider, Vector2.zero);
+
+                Assert.That(GetModel(controller).OrbitDirection, Is.EqualTo(-1));
+                Assert.That(controller.RemainingFuseSeconds, Is.EqualTo(8f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(secondWall);
+                Object.DestroyImmediate(firstWall);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void ChildColliderUnderWallLayerParent_ReversesOrbitDirection()
+        {
+            var player = new GameObject("ChildWallColliderPlayerTest");
+            var wallParent = new GameObject("WallLayerParentTest");
+            var wallChild = new GameObject("DefaultLayerColliderChildTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "obstacleLayers", (LayerMask)(1 << 6));
+                wallParent.layer = 6;
+                wallChild.layer = 0;
+                wallChild.transform.SetParent(wallParent.transform);
+                var wallCollider = wallChild.AddComponent<BoxCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
+
+                Assert.That(GetModel(controller).OrbitDirection, Is.EqualTo(-1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(wallParent);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void ParentColliderWithWallLayerChild_DoesNotReverseOrbitDirection()
+        {
+            var player = new GameObject("ParentWallColliderPlayerTest");
+            var colliderParent = new GameObject("DefaultLayerColliderParentTest");
+            var wallChild = new GameObject("WallLayerChildTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "obstacleLayers", (LayerMask)(1 << 6));
+                colliderParent.layer = 0;
+                wallChild.layer = 6;
+                wallChild.transform.SetParent(colliderParent.transform);
+                var wallCollider = colliderParent.AddComponent<BoxCollider2D>();
+
+                controller.HandleContact(HammerContactPart.Hammer, wallCollider, Vector2.zero);
+
+                Assert.That(GetModel(controller).OrbitDirection, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(colliderParent);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void RuntimeStateLostByScriptReload_IsRestoredBeforePhysicsUpdate()
+        {
+            var player = new GameObject("ScriptReloadStateRestoreTest");
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "model", null);
+                SetField(controller, "fuseTimer", null);
+
+                InvokePrivate(controller, "FixedUpdate");
+
+                Assert.That(GetModel(controller), Is.Not.Null);
+                Assert.That(controller.State, Is.EqualTo(HammerMotionState.Orbiting));
+            }
+            finally
+            {
                 Object.DestroyImmediate(player);
             }
         }
@@ -371,6 +500,46 @@ namespace HammerGame.Player.Tests
                 Assert.That(defeated, Is.EqualTo(1));
                 Assert.That(nearReceiver.HitCount, Is.EqualTo(1));
                 Assert.That(farReceiver.HitCount, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(farEnemy);
+                Object.DestroyImmediate(nearEnemy);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void Throw_HomesTowardNearestDamageReceiver()
+        {
+            var player = new GameObject("HomingThrowPlayerTest");
+            var hammer = new GameObject("HomingThrowHammerTest");
+            var nearEnemy = new GameObject("NearHomingEnemyTest");
+            var farEnemy = new GameObject("FarHomingEnemyTest");
+            try
+            {
+                hammer.transform.SetParent(player.transform);
+                var hammerBody = hammer.AddComponent<Rigidbody2D>();
+                var hammerCollider = hammer.AddComponent<CircleCollider2D>();
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "hammerBody", hammerBody);
+                SetField(controller, "hammerCollider", hammerCollider);
+                SetField(controller, "homingSearchRadius", 10f);
+                SetField(controller, "homingTargetLayers", (LayerMask)(1 << 7));
+
+                nearEnemy.layer = 7;
+                nearEnemy.transform.position = new Vector2(0f, 2f);
+                nearEnemy.AddComponent<CircleCollider2D>();
+                nearEnemy.AddComponent<TestDamageReceiver>();
+
+                farEnemy.layer = 7;
+                farEnemy.transform.position = new Vector2(4f, 0f);
+                farEnemy.AddComponent<CircleCollider2D>();
+                farEnemy.AddComponent<TestDamageReceiver>();
+                Physics2D.SyncTransforms();
+
+                Assert.That(controller.TryThrow(Vector2.right), Is.True);
+                Assert.That(Vector2.Angle(GetModel(controller).ThrowDirection, Vector2.up), Is.LessThan(0.01f));
             }
             finally
             {

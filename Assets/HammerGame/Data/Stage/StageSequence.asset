@@ -14,4 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.StageSequence
   stages:
   - {fileID: 11400000, guid: 51b704072f6b97c41b95f687eed2b6f6, type: 2}
+  - {fileID: 11400000, guid: b868b79802c751e4fad4287c8144309c, type: 2}
+  - {fileID: 11400000, guid: 93f28e05a8c24a70817af42eb9e38631, type: 2}
+  - {fileID: 11400000, guid: f2a6517040d94770ab28b13b5d8ae742, type: 2}
+  - {fileID: 11400000, guid: 3d44f9a1f3ac4f388742d08ce70fedf5, type: 2}
   loopAfterLastStage: 0

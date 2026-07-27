@@ -13,6 +13,8 @@ namespace HammerGame.Stage
 {
     public sealed class StageProgressionController : MonoBehaviour
     {
+        private const string WallLayerName = "Wall";
+
         [Header("ステージ読み込み")]
         [SerializeField, Tooltip("読み込むステージと進行順を定義するStage Sequenceです。")]
         private StageSequence sequence;
@@ -46,6 +48,8 @@ namespace HammerGame.Stage
         private RespawnEventChannel respawnEvents;
         [SerializeField, Tooltip("死亡後の再読み込み待ち時間とチェックポイント利用設定です。")]
         private RespawnSettings respawnSettings = new RespawnSettings();
+        [SerializeField, Min(0f), Tooltip("死亡理由メッセージの表示中に使用するTime Scaleです。0で完全停止します。")]
+        private float playerDeathTimeScale;
 
         [Header("死亡理由表示")]
         [SerializeField, Tooltip("死亡理由を表示するTextです。未設定の場合は実行時に自動生成します。")]
@@ -60,10 +64,19 @@ namespace HammerGame.Stage
         private string stageNumberFormat = "STAGE {0}/{1}";
         [SerializeField, Min(0f), Tooltip("ステージ数を表示する秒数です。")]
         private float stageNumberDisplaySeconds = 1f;
+        [Header("ステージ数のノイズ揺れ")]
+        [SerializeField, Tooltip("ステージ数表示をノイズで揺らす幅（ピクセル）です。Xが横、Yが縦の最大移動量です。")]
+        private Vector2 stageNumberShakePosition = new Vector2(12f, 12f);
+        [SerializeField, Min(0f), Tooltip("ステージ数表示をノイズで揺らす最大回転角度です。")]
+        private float stageNumberShakeRotation = 4f;
+        [SerializeField, Min(0f), Tooltip("位置と回転のノイズが変化する速さです。")]
+        private float stageNumberShakeFrequency = 18f;
         [SerializeField, TextArea, Tooltip("ボス向けの投擲が着弾したときに表示する文章です。")]
         private string bossImpactMessage = "ボスに命中！";
         [SerializeField, Min(0f), Tooltip("ボス着弾メッセージからステージ進行までの秒数です。")]
         private float bossImpactAdvanceDelay = 0.5f;
+        [SerializeField, Min(0f), Tooltip("ボス命中メッセージの表示中に使用するTime Scaleです。0で完全停止します。")]
+        private float bossDamageTimeScale;
         [SerializeField, Tooltip("ボス向け投擲イベントです。未設定ならBoss Throw Aim Bridgeから取得します。")]
         private HammerThrowEventChannel directedThrowEvents;
 
@@ -89,6 +102,7 @@ namespace HammerGame.Stage
         private HammerOrbitThrowController pausedHammer;
         private bool resumeMovement;
         private bool resumeHammer;
+        private IPlayerCameraReadiness playerCameraReadiness;
         private readonly List<EnemyBrain2D> pausedEnemyBrains = new List<EnemyBrain2D>();
 
         public bool IsTransitioning => transitioning;
@@ -220,7 +234,7 @@ namespace HammerGame.Stage
         {
             GameRunKillCounter.ResetCurrentStage();
             ShowDeathReason(context);
-            SetGameplayPaused(true);
+            SetGameplayPaused(true, playerDeathTimeScale);
             if (transitioning)
             {
                 return;
@@ -236,17 +250,31 @@ namespace HammerGame.Stage
             var target = sequence != null ? sequence.Find(request.StageId) : null;
             if (target != null)
             {
-                StartCoroutine(TransitionTo(target, true, request.DelaySeconds));
+                StartCoroutine(TransitionTo(target, true, request.DelaySeconds, true));
             }
         }
 
-        private IEnumerator TransitionTo(StageDefinition target, bool restart, float delay)
+        private IEnumerator TransitionTo(
+            StageDefinition target,
+            bool restart,
+            float delay,
+            bool endMessageBeforeFade = false)
         {
             transitioning = true;
             if (delay > 0f)
             {
                 yield return new WaitForSecondsRealtime(delay);
             }
+
+            if (endMessageBeforeFade)
+            {
+                SetDeathReasonVisible(false);
+                SetGameplayPaused(false);
+            }
+
+            // フェード開始からカメラのプレイヤー追従完了まで、
+            // ステージ内のプレイヤーと敵を動かさない。
+            SetGameplayPaused(true);
 
             var fromStageId = CurrentStageId;
             RaiseTransition(fromStageId, target.StageId, StageTransitionPhase.Requested);
@@ -255,10 +283,19 @@ namespace HammerGame.Stage
 
             RaiseTransition(fromStageId, target.StageId, StageTransitionPhase.ContentUnloadStarted);
             UnsubscribeEnemies();
+            var unloadedAnything = false;
+            var contentToUnload = loadedContent;
             if (loadedContent != null)
             {
                 Destroy(loadedContent);
                 loadedContent = null;
+                unloadedAnything = true;
+            }
+
+            // Contentの外へ移動・生成されたWallも、次ステージ生成前に残さず削除する。
+            unloadedAnything |= DestroyWallsOutside(contentToUnload);
+            if (unloadedAnything)
+            {
                 yield return null;
             }
 
@@ -280,11 +317,39 @@ namespace HammerGame.Stage
             yield return Fade(0f, fadeInSeconds);
             RevivePlayer();
             SetDeathReasonVisible(false);
+            yield return WaitForPlayerCamera();
             yield return ShowStageNumber(target);
             transitioning = false;
             RaiseTransition(fromStageId, target.StageId, StageTransitionPhase.Completed);
             stageLoaded.Invoke();
             TryCompleteStage();
+        }
+
+        private static bool DestroyWallsOutside(GameObject unloadingContent)
+        {
+            var wallLayer = LayerMask.NameToLayer(WallLayerName);
+            if (wallLayer < 0)
+            {
+                return false;
+            }
+
+            var unloadingTransform = unloadingContent != null ? unloadingContent.transform : null;
+            var transforms = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var destroyedAny = false;
+            foreach (var candidate in transforms)
+            {
+                if (candidate.gameObject.layer != wallLayer ||
+                    (unloadingTransform != null &&
+                     (candidate == unloadingTransform || candidate.IsChildOf(unloadingTransform))))
+                {
+                    continue;
+                }
+
+                Destroy(candidate.gameObject);
+                destroyedAny = true;
+            }
+
+            return destroyedAny;
         }
 
         private void RevivePlayer()
@@ -305,6 +370,41 @@ namespace HammerGame.Stage
             }
 
             playerLife?.Revive();
+        }
+
+        private IEnumerator WaitForPlayerCamera()
+        {
+            ResolvePlayerCameraReadiness();
+            playerCameraReadiness?.BeginPlayerTransitionWait();
+
+            // Reviveと同じフレームでメッセージを出さず、
+            // プレイヤーの有効化とカメラのLateUpdateを待つ。
+            yield return null;
+            while (playerCameraReadiness != null && !playerCameraReadiness.IsPlayerCameraReady)
+            {
+                yield return null;
+            }
+
+            playerCameraReadiness?.EndPlayerTransitionWait();
+        }
+
+        private void ResolvePlayerCameraReadiness()
+        {
+            if (playerCameraReadiness != null)
+            {
+                return;
+            }
+
+            foreach (var behaviour in FindObjectsByType<MonoBehaviour>(
+                         FindObjectsInactive.Exclude,
+                         FindObjectsSortMode.None))
+            {
+                if (behaviour is IPlayerCameraReadiness readiness)
+                {
+                    playerCameraReadiness = readiness;
+                    return;
+                }
+            }
         }
 
         private void ShowDeathReason(DeathContext context)
@@ -418,10 +518,45 @@ namespace HammerGame.Stage
             SetStageMessageVisible(true);
             if (stageNumberDisplaySeconds > 0f)
             {
-                yield return new WaitForSecondsRealtime(stageNumberDisplaySeconds);
+                yield return ShakeStageNumber(stageNumberDisplaySeconds);
             }
             SetStageMessageVisible(false);
             SetGameplayPaused(false);
+        }
+
+        private IEnumerator ShakeStageNumber(float duration)
+        {
+            if (stageMessageText == null)
+            {
+                yield break;
+            }
+
+            var rect = stageMessageText.rectTransform;
+            var basePosition = rect.anchoredPosition;
+            var baseRotation = rect.localRotation;
+            var noiseOrigin = Time.unscaledTime + Mathf.Abs(GetInstanceID()) * 0.001f;
+            var elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                var noiseTime = noiseOrigin + elapsed * stageNumberShakeFrequency;
+                var offsetX = SignedPerlinNoise(noiseTime, 11.17f) * stageNumberShakePosition.x;
+                var offsetY = SignedPerlinNoise(noiseTime, 37.91f) * stageNumberShakePosition.y;
+                var angle = SignedPerlinNoise(noiseTime, 73.53f) * stageNumberShakeRotation;
+                rect.anchoredPosition = basePosition + new Vector2(offsetX, offsetY);
+                rect.localRotation = baseRotation * Quaternion.Euler(0f, 0f, angle);
+
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            rect.anchoredPosition = basePosition;
+            rect.localRotation = baseRotation;
+        }
+
+        private static float SignedPerlinNoise(float x, float y)
+        {
+            return Mathf.PerlinNoise(x, y) * 2f - 1f;
         }
 
         private string FormatStageNumber(int current, int maximum)
@@ -438,7 +573,7 @@ namespace HammerGame.Stage
 
         private void OnDirectedThrow(HammerThrowEvent payload)
         {
-            if (payload.Phase != HammerThrowPhase.Impacted || !payload.AimedAtBoss || transitioning ||
+            if (payload.Phase != HammerThrowPhase.Exploded || !payload.AimedAtBoss || transitioning ||
                 stageClearRaised || progressGate == null || !progressGate.CanProgress)
             {
                 return;
@@ -452,14 +587,13 @@ namespace HammerGame.Stage
             stageClearRaised = true;
             EnsureStageMessageText();
             stageMessageText.text = bossImpactMessage ?? string.Empty;
-            SetGameplayPaused(true);
+            SetGameplayPaused(true, bossDamageTimeScale);
             SetStageMessageVisible(true);
             if (bossImpactAdvanceDelay > 0f)
             {
                 yield return new WaitForSecondsRealtime(bossImpactAdvanceDelay);
             }
             SetStageMessageVisible(false);
-            SetGameplayPaused(false);
             stageCleared.Invoke();
         }
 
@@ -471,18 +605,27 @@ namespace HammerGame.Stage
             }
         }
 
-        private void SetGameplayPaused(bool paused)
+        private void SetGameplayPaused(bool paused, float pausedTimeScale = 0f)
         {
             if (gameplayPaused == paused)
             {
+                if (paused)
+                {
+                    Time.timeScale = Mathf.Max(0f, pausedTimeScale);
+                }
                 return;
             }
 
             gameplayPaused = paused;
             if (paused)
             {
-                timeScaleBeforePause = Time.timeScale;
-                Time.timeScale = 0f;
+                // ヒットストップと同じフレームに停止すると Time Scale が既に0の場合がある。
+                // その一時停止値を復元値として保存せず、最後の正常な正値を維持する。
+                if (Time.timeScale > 0f)
+                {
+                    timeScaleBeforePause = Time.timeScale;
+                }
+                Time.timeScale = Mathf.Max(0f, pausedTimeScale);
                 pausedMovement = player != null ? player.GetComponentInParent<PlayerMovement2D>() : null;
                 pausedHammer = player != null ? player.GetComponentInParent<HammerOrbitThrowController>() : null;
                 resumeMovement = pausedMovement != null && pausedMovement.enabled;
@@ -544,6 +687,17 @@ namespace HammerGame.Stage
                 playerStart = anchors.PlayerStart;
                 aimOrigin = anchors.BossAimOrigin;
                 throwArea = anchors.ResolveBossThrowArea();
+            }
+
+            // Some hand-authored stages keep the visible throw area as a
+            // scene-level prefab instead of wiring it through StageLayoutAnchors.
+            // Use that real collider before falling back to the broad data-asset area.
+            if (throwArea == null)
+            {
+                var sceneThrowArea = GameObject.Find("BossThrowArea");
+                throwArea = sceneThrowArea != null
+                    ? sceneThrowArea.GetComponent<BoxCollider2D>()
+                    : null;
             }
 
             if (player != null)

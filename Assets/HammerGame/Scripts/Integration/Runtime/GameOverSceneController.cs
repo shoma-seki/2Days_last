@@ -7,14 +7,14 @@ namespace HammerGame.Integration
 {
     public sealed class GameOverSceneController : MonoBehaviour
     {
-        [Header("Menu")]
+        [Header("メニュー")]
         [SerializeField] private Text returnToTitleText;
         [SerializeField] private Text retryText;
         [SerializeField] private Color selectedColor = new Color(1f, 0.75f, 0.1f, 1f);
         [SerializeField] private Color normalColor = Color.white;
         [SerializeField, Min(0f)] private float inputLockSeconds = 0.5f;
 
-        [Header("Scene Flow")]
+        [Header("シーン遷移")]
         [SerializeField] private SceneFadeController sceneFader;
         [SerializeField] private string titleSceneName = "TitleScene";
         [SerializeField] private string gameSceneName = "GameScene";
@@ -112,12 +112,12 @@ namespace HammerGame.Integration
 
         private void BuildFallbackMenu()
         {
-            if (Camera.main == null)
+            if (UnityEngine.Camera.main == null)
             {
-                var cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+                var cameraObject = new GameObject("Main Camera", typeof(UnityEngine.Camera), typeof(AudioListener));
                 cameraObject.tag = "MainCamera";
                 cameraObject.transform.position = new Vector3(0f, 0f, -10f);
-                var camera = cameraObject.GetComponent<Camera>();
+                var camera = cameraObject.GetComponent<UnityEngine.Camera>();
                 camera.orthographic = true;
                 camera.backgroundColor = new Color(0.09f, 0.025f, 0.035f, 1f);
             }

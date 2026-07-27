@@ -207,6 +207,10 @@ MonoBehaviour:
   defeated:
     m_PersistentCalls:
       m_Calls: []
+  hideRenderersOnDefeat: 1
+  bloodSplatterSize: 5
+  damageClip: {fileID: 8300000, guid: 03b293e15b3c4a9458ffeb75d20e2969, type: 3}
+  damageAudioSource: {fileID: 0}
 --- !u!114 &7032129600975424448
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -237,6 +241,7 @@ MonoBehaviour:
   target: {fileID: 0}
   pursuitRange: 12
   attackRange: 6
+  minimumDistance: 2.5
   movementSpeed: 2.2
   obstacleLayers:
     serializedVersion: 2

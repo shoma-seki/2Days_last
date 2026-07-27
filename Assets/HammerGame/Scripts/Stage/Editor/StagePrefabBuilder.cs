@@ -89,6 +89,7 @@ namespace HammerGame.Stage.Editor
             root.transform.localScale = new Vector3(3f, 3f, 1f);
             var health = root.AddComponent<BossHealthReceiver>();
             SetObjectReference(health, "directedThrowEvents", directedThrows);
+            SetObjectReference(health, "damageClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/HammerGame/Audio/enemy_damage.mp3"));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/BossPlaceholder.prefab");
             Object.DestroyImmediate(root);
             return prefab;
@@ -115,7 +116,8 @@ namespace HammerGame.Stage.Editor
             renderer.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
             renderer.color = ranged ? new Color(0.28f, 0.35f, 0.95f) : new Color(0.9f, 0.25f, 0.18f);
             root.GetComponent<CircleCollider2D>().radius = 0.45f;
-            root.AddComponent<EnemyHealthReceiver>();
+            var health = root.AddComponent<EnemyHealthReceiver>();
+            SetObjectReference(health, "damageClip", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/HammerGame/Audio/enemy_damage.mp3"));
 
             EnemyAttack2D attack;
             if (ranged)
@@ -134,6 +136,7 @@ namespace HammerGame.Stage.Editor
             SetObjectReference(brain, "attack", attack);
             SetFloat(brain, "pursuitRange", ranged ? 12f : 9f);
             SetFloat(brain, "attackRange", ranged ? 6f : 1.5f);
+            SetFloat(brain, "minimumDistance", 2.5f);
             SetFloat(brain, "attackCooldown", ranged ? 2f : 1.1f);
             SetFloat(brain, "movementSpeed", ranged ? 2.2f : 3.2f);
 
