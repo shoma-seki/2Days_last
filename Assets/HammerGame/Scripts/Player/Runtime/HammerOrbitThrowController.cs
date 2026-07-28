@@ -43,6 +43,12 @@ namespace HammerGame.Player
         [SerializeField, Min(0f), Tooltip("強化攻撃になる回転速度です。この速度以上では基本ダメージが2倍になります。")]
         private float poweredDamageThreshold = 360f;
 
+        [Header("プレイヤー移動の慣性")]
+        [SerializeField, Min(0f), Tooltip("プレイヤーの速度ベクトルがハンマーの周回速度に与える影響の強さです。")]
+        private float movementInertiaInfluence = 1f;
+        [SerializeField, Min(0f), Tooltip("プレイヤーの移動慣性による角速度の最大変化量（度/秒）です。移動だけで回転方向が反転することはありません。")]
+        private float maximumMovementInertiaAngularSpeed = 180f;
+
         [Header("ハンマー画像")]
         [SerializeField, Tooltip("通常時に表示するハンマー画像です。未設定時は開始時の画像を使用します。")]
         private Sprite normalHammerSprite;
@@ -237,7 +243,14 @@ namespace HammerGame.Player
             {
                 var runDefeats = GameRunKillCounter.ConfirmedKills + GameRunKillCounter.CurrentStageKills;
                 model.SetSpeedIncreaseUnlocked(runDefeats >= requiredDefeatsForSpinIncrease);
-                model.TickOrbit(Time.fixedDeltaTime);
+                var inertiaAngularSpeed = HammerOrbitInertia.CalculateAngularSpeedOffset(
+                    playerBody != null ? playerBody.linearVelocity : Vector2.zero,
+                    model.OrbitAngleDegrees,
+                    model.OrbitDirection,
+                    OrbitRadius,
+                    movementInertiaInfluence,
+                    maximumMovementInertiaAngularSpeed);
+                model.TickOrbit(Time.fixedDeltaTime, inertiaAngularSpeed);
                 UpdateOrbitPosition();
             }
             else if (model.State == HammerMotionState.Flying)

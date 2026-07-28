@@ -76,6 +76,25 @@ namespace HammerGame.Player.Tests
         }
 
         [Test]
+        public void PlayerVelocityInertia_UsesDirectionAndStrengthWithoutReversingOrbit()
+        {
+            var model = new HammerMotionModel(90f, 0f, 90f, 999f);
+
+            var slowingOffset = HammerOrbitInertia.CalculateAngularSpeedOffset(
+                Vector2.up, 0f, model.OrbitDirection, 1f, 1f, 180f);
+            Assert.That(slowingOffset, Is.EqualTo(-Mathf.Rad2Deg).Within(0.001f));
+
+            model.TickOrbit(1f, slowingOffset * 10f);
+
+            Assert.That(model.OrbitDirection, Is.EqualTo(1));
+            Assert.That(model.OrbitAngleDegrees, Is.Zero.Within(0.001f));
+
+            var fastOffset = HammerOrbitInertia.CalculateAngularSpeedOffset(
+                Vector2.down * 2f, 0f, model.OrbitDirection, 1f, 1f, 180f);
+            Assert.That(fastOffset, Is.EqualTo(2f * Mathf.Rad2Deg).Within(0.001f));
+        }
+
+        [Test]
         public void Throw_DistanceIsSpinScaledAndClampedThenLands()
         {
             var profile = CreateProfile(5f, 10f, 0.1f);

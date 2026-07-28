@@ -10,6 +10,31 @@ namespace HammerGame.Player
         Landed
     }
 
+    public static class HammerOrbitInertia
+    {
+        public static float CalculateAngularSpeedOffset(
+            Vector2 playerVelocity,
+            float orbitAngleDegrees,
+            int orbitDirection,
+            float orbitRadius,
+            float influence,
+            float maximumAngularSpeed)
+        {
+            if (playerVelocity.sqrMagnitude <= 0.0001f || orbitDirection == 0 ||
+                orbitRadius <= 0f || influence <= 0f || maximumAngularSpeed <= 0f)
+            {
+                return 0f;
+            }
+
+            var radians = orbitAngleDegrees * Mathf.Deg2Rad;
+            var radial = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
+            var orbitTangent = new Vector2(-radial.y, radial.x) * Mathf.Sign(orbitDirection);
+            var relativeTangentialSpeed = -Vector2.Dot(playerVelocity, orbitTangent);
+            var angularSpeed = relativeTangentialSpeed / orbitRadius * Mathf.Rad2Deg * influence;
+            return Mathf.Clamp(angularSpeed, -maximumAngularSpeed, maximumAngularSpeed);
+        }
+    }
+
     [Serializable]
     public sealed class HammerThrowProfile
     {
@@ -73,14 +98,18 @@ namespace HammerGame.Player
             }
         }
 
-        public void TickOrbit(float deltaTime)
+        public void TickOrbit(float deltaTime, float angularSpeedOffset = 0f)
         {
             if (State != HammerMotionState.Orbiting || deltaTime <= 0f)
             {
                 return;
             }
 
-            OrbitAngleDegrees = Mathf.Repeat(OrbitAngleDegrees + SpinSpeed * OrbitDirection * deltaTime, 360f);
+            // 移動慣性は回転速度だけに作用させ、既存の回転方向は変更しない。
+            var effectiveSpinSpeed = Mathf.Max(0f, SpinSpeed + angularSpeedOffset);
+            OrbitAngleDegrees = Mathf.Repeat(
+                OrbitAngleDegrees + effectiveSpinSpeed * OrbitDirection * deltaTime,
+                360f);
         }
 
         public bool StartThrow(Vector2 direction, HammerThrowProfile profile)
