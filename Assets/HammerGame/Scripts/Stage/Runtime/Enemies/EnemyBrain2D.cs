@@ -7,6 +7,13 @@ namespace HammerGame.Stage.Enemies
     [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(EnemyHealthReceiver))]
     public sealed class EnemyBrain2D : MonoBehaviour
     {
+        private enum ActionState
+        {
+            Walking,
+            Aiming,
+            Attacking
+        }
+
         [Header("標的")]
         [SerializeField, Tooltip("追跡する対象です。未設定の場合はシーン内のPlayerを自動検索します。")]
         private Transform target;
@@ -36,6 +43,20 @@ namespace HammerGame.Stage.Enemies
         private EnemyAttack2D attack;
         [SerializeField, Min(0f), Tooltip("攻撃してから次に攻撃できるまでの待ち時間（秒）です。")]
         private float attackCooldown = 1.25f;
+        [SerializeField, Min(0f), Tooltip("攻撃範囲に入ってから狙いを定める時間（秒）です。")]
+        private float aimDuration = 0.5f;
+        [SerializeField, Min(0f), Tooltip("攻撃画像を表示し続ける時間（秒）です。")]
+        private float attackImageDuration = 0.15f;
+
+        [Header("状態画像")]
+        [SerializeField, Tooltip("敵の状態画像を表示するSprite Rendererです。未設定の場合は同じオブジェクトまたは子から自動取得します。")]
+        private SpriteRenderer stateRenderer;
+        [SerializeField, Tooltip("歩行中に表示する画像です。未設定の場合はSprite Rendererの初期画像を使用します。")]
+        private Sprite walkingSprite;
+        [SerializeField, Tooltip("狙いを定めている間に表示する画像です。未設定の場合はSprite Rendererの初期画像を使用します。")]
+        private Sprite aimingSprite;
+        [SerializeField, Tooltip("攻撃した直後に表示する画像です。未設定の場合はSprite Rendererの初期画像を使用します。")]
+        private Sprite attackingSprite;
 
         private readonly Collider2D[] obstacleBuffer = new Collider2D[16];
         private readonly List<Vector2> path = new List<Vector2>();
@@ -44,8 +65,11 @@ namespace HammerGame.Stage.Enemies
         private HammerOrbitThrowController hammerController;
         private float nextPathTime;
         private float nextAttackTime;
+        private float stateEndTime;
         private int pathIndex;
         private Vector2 facingDirection = Vector2.right;
+        private Sprite defaultSprite;
+        private ActionState actionState;
 
         public Transform Target => target;
         public Vector2 FacingDirection => facingDirection;
@@ -57,6 +81,9 @@ namespace HammerGame.Stage.Enemies
             body.gravityScale = 0f;
             body.freezeRotation = true;
             attack = attack != null ? attack : GetComponent<EnemyAttack2D>();
+            stateRenderer = stateRenderer != null ? stateRenderer : GetComponentInChildren<SpriteRenderer>();
+            defaultSprite = stateRenderer != null ? stateRenderer.sprite : null;
+            SetActionState(ActionState.Walking);
             ResolveTarget();
         }
 
@@ -77,12 +104,48 @@ namespace HammerGame.Stage.Enemies
             if (distance > pursuitRange)
             {
                 path.Clear();
+                SetActionState(ActionState.Walking);
                 return;
+            }
+
+            if (actionState == ActionState.Attacking)
+            {
+                if (Time.time < stateEndTime)
+                {
+                    path.Clear();
+                    return;
+                }
+
+                SetActionState(ActionState.Walking);
+            }
+
+            if (actionState == ActionState.Aiming)
+            {
+                if (distance > attackRange)
+                {
+                    SetActionState(ActionState.Walking);
+                }
+                else
+                {
+                    path.Clear();
+                    if (Time.time >= stateEndTime)
+                    {
+                        PerformAttack();
+                    }
+
+                    return;
+                }
             }
 
             if (distance <= attackRange)
             {
-                TryAttack();
+                path.Clear();
+                if (Time.time >= nextAttackTime)
+                {
+                    BeginAiming();
+                }
+
+                return;
             }
 
             if (distance <= ResolveStoppingDistance())
@@ -100,6 +163,7 @@ namespace HammerGame.Stage.Enemies
             playerLife = target != null ? target.GetComponentInParent<PlayerLifeRespawnBridge>() : null;
             hammerController = target != null ? target.GetComponentInParent<HammerOrbitThrowController>() : null;
             path.Clear();
+            SetActionState(ActionState.Walking);
         }
 
         private bool ResolveTarget()
@@ -195,17 +259,50 @@ namespace HammerGame.Stage.Enemies
             transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
         }
 
-        private void TryAttack()
+        private void BeginAiming()
         {
-            if (attack == null || Time.time < nextAttackTime)
+            if (attack == null)
             {
                 return;
             }
 
+            SetActionState(ActionState.Aiming);
+            stateEndTime = Time.time + aimDuration;
+            if (aimDuration <= 0f)
+            {
+                PerformAttack();
+            }
+        }
+
+        private void PerformAttack()
+        {
             if (attack.TryAttack(target, playerLife, facingDirection))
             {
                 nextAttackTime = Time.time + attackCooldown;
+                SetActionState(ActionState.Attacking);
+                stateEndTime = Time.time + attackImageDuration;
             }
+            else
+            {
+                SetActionState(ActionState.Walking);
+            }
+        }
+
+        private void SetActionState(ActionState newState)
+        {
+            actionState = newState;
+            if (stateRenderer == null)
+            {
+                return;
+            }
+
+            var sprite = newState switch
+            {
+                ActionState.Aiming => aimingSprite,
+                ActionState.Attacking => attackingSprite,
+                _ => walkingSprite
+            };
+            stateRenderer.sprite = sprite != null ? sprite : defaultSprite;
         }
 
         private bool HasClearPath(Vector2 from, Vector2 to)
@@ -273,6 +370,8 @@ namespace HammerGame.Stage.Enemies
             maximumVisitedNodes = Mathf.Max(8, maximumVisitedNodes);
             repathInterval = Mathf.Max(0.05f, repathInterval);
             attackCooldown = Mathf.Max(0f, attackCooldown);
+            aimDuration = Mathf.Max(0f, aimDuration);
+            attackImageDuration = Mathf.Max(0f, attackImageDuration);
         }
     }
 }

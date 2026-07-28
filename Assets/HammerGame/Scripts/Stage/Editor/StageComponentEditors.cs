@@ -58,7 +58,7 @@ namespace HammerGame.Stage.Editor
 
     [CustomEditor(typeof(EnemyBrain2D))]
     internal sealed class EnemyBrain2DEditor : JapaneseStageHelpEditor
-    { protected override string HelpText => "Playerの検出、追跡、障害物回避、攻撃タイミングを制御します。"; }
+    { protected override string HelpText => "Playerの検出、追跡、障害物回避と「歩く→狙う→攻撃」の状態・画像切り替えを制御します。"; }
 
     [CustomEditor(typeof(EnemyHealthReceiver))]
     internal sealed class EnemyHealthReceiverEditor : JapaneseStageHelpEditor
