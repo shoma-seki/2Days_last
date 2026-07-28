@@ -52,6 +52,18 @@ namespace HammerGame.Player
             IsArmed = false;
         }
 
+        public void Recover(float seconds, float maximumSeconds)
+        {
+            if (!IsArmed || seconds <= 0f)
+            {
+                return;
+            }
+
+            RemainingSeconds = Mathf.Min(
+                Mathf.Max(0.01f, maximumSeconds),
+                RemainingSeconds + seconds);
+        }
+
         public void Reset(float durationSeconds)
         {
             RemainingSeconds = Mathf.Max(0.01f, durationSeconds);

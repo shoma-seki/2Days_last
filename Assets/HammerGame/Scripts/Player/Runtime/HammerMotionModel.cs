@@ -60,13 +60,19 @@ namespace HammerGame.Player
         public float TargetDistance { get; private set; }
         public float DistanceTravelled { get; private set; }
         public float AccumulatedThrowDistanceBonus { get; private set; }
-        public bool IsSpeedIncreaseUnlocked { get; private set; }
+        public int SpeedIncreaseLevel { get; private set; }
+        public bool IsSpeedIncreaseUnlocked => SpeedIncreaseLevel > 0;
         public bool IsPowered => (State == HammerMotionState.Orbiting ? SpinSpeed : ThrowSpinSpeed) >= poweredThreshold;
         public float DamageMultiplier => IsPowered ? 2f : 1f;
 
         public void SetSpeedIncreaseUnlocked(bool unlocked)
         {
-            IsSpeedIncreaseUnlocked = unlocked;
+            SetSpeedIncreaseLevel(unlocked ? 1 : 0);
+        }
+
+        public void SetSpeedIncreaseLevel(int level)
+        {
+            SpeedIncreaseLevel = Mathf.Max(0, level);
             if (State == HammerMotionState.Orbiting)
             {
                 ResetSpinSpeed();
@@ -113,9 +119,9 @@ namespace HammerGame.Player
 
         public void ResetSpinSpeed()
         {
-            SpinSpeed = IsSpeedIncreaseUnlocked
-                ? Mathf.Min(maximumSpinSpeed, initialSpinSpeed + spinSpeedIncrease)
-                : initialSpinSpeed;
+            SpinSpeed = Mathf.Min(
+                maximumSpinSpeed,
+                initialSpinSpeed + spinSpeedIncrease * SpeedIncreaseLevel);
         }
 
         public float TickFlight(float deltaTime, HammerThrowProfile profile)

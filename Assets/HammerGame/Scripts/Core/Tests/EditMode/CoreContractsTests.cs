@@ -26,6 +26,15 @@ namespace HammerGame.Core.Tests
         }
 
         [Test]
+        public void HammerHitFeedback_NormalizesTravelDirection()
+        {
+            var feedback = new HammerHitFeedback(Vector2.zero, 1f, new Vector2(3f, 4f));
+
+            Assert.That(feedback.Direction.x, Is.EqualTo(0.6f).Within(0.0001f));
+            Assert.That(feedback.Direction.y, Is.EqualTo(0.8f).Within(0.0001f));
+        }
+
+        [Test]
         public void LifeState_EmitsEachStateTransitionOnce()
         {
             var state = new LifeState();

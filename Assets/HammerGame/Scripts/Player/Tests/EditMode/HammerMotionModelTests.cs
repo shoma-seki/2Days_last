@@ -13,18 +13,25 @@ namespace HammerGame.Player.Tests
         [Test]
         public void Orbit_IncreasesSpeedAfterDefeatRequirementAndCapsAtMaximum()
         {
-            var model = new HammerMotionModel(100f, 150f, 200f, 175f);
+            var model = new HammerMotionModel(100f, 50f, 220f, 175f);
 
             model.TickOrbit(10f);
             Assert.That(model.SpinSpeed, Is.EqualTo(100f));
             Assert.That(model.DamageMultiplier, Is.EqualTo(1f));
 
-            model.SetSpeedIncreaseUnlocked(true);
+            model.SetSpeedIncreaseLevel(1);
+            Assert.That(model.SpinSpeed, Is.EqualTo(150f));
+            Assert.That(model.DamageMultiplier, Is.EqualTo(1f));
+
+            model.SetSpeedIncreaseLevel(2);
             Assert.That(model.SpinSpeed, Is.EqualTo(200f));
             Assert.That(model.DamageMultiplier, Is.EqualTo(2f));
 
-            model.SetSpeedIncreaseUnlocked(false);
-            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
+            model.SetSpeedIncreaseLevel(3);
+            Assert.That(model.SpinSpeed, Is.EqualTo(220f));
+
+            model.SetSpeedIncreaseLevel(99);
+            Assert.That(model.SpinSpeed, Is.EqualTo(220f));
         }
 
         [Test]
@@ -170,6 +177,43 @@ namespace HammerGame.Player.Tests
         }
 
         [Test]
+        public void HammerVisuals_AreVisibleOnlyWhilePlayerCanMove()
+        {
+            var player = new GameObject("HammerVisibilityPlayerTest");
+            var hammer = new GameObject("HammerVisibilityHammerTest");
+            try
+            {
+                player.AddComponent<Rigidbody2D>();
+                player.AddComponent<CircleCollider2D>();
+                var movement = player.AddComponent<PlayerMovement2D>();
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var hammerRenderer = hammer.AddComponent<SpriteRenderer>();
+                var tetherRenderer = player.AddComponent<LineRenderer>();
+                SetField(controller, "hammerRenderer", hammerRenderer);
+                SetField(controller, "tetherRenderer", tetherRenderer);
+
+                InvokePrivate(controller, "UpdateVisualVisibility");
+                Assert.That(hammerRenderer.enabled, Is.True);
+                Assert.That(tetherRenderer.enabled, Is.True);
+
+                movement.enabled = false;
+                InvokePrivate(controller, "UpdateVisualVisibility");
+                Assert.That(hammerRenderer.enabled, Is.False);
+                Assert.That(tetherRenderer.enabled, Is.False);
+
+                movement.enabled = true;
+                controller.enabled = false;
+                Assert.That(hammerRenderer.enabled, Is.False);
+                Assert.That(tetherRenderer.enabled, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(hammer);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
         public void LifeBridge_DeathRequestsCurrentStageRespawn()
         {
             var stage = ScriptableObject.CreateInstance<StageRuntimeState>();
@@ -247,7 +291,12 @@ namespace HammerGame.Player.Tests
             var player = new GameObject("OrbitingHammerContactTest");
             var enemy = new GameObject("EnemyDamageReceiverTest");
             var feedbackCount = 0;
-            System.Action<HammerHitFeedback> onFeedback = _ => feedbackCount++;
+            var feedbackDirection = Vector2.zero;
+            System.Action<HammerHitFeedback> onFeedback = feedback =>
+            {
+                feedbackCount++;
+                feedbackDirection = feedback.Direction;
+            };
             DamageFeedback.HammerHit += onFeedback;
 
             try
@@ -260,11 +309,40 @@ namespace HammerGame.Player.Tests
 
                 Assert.That(receiver.HitCount, Is.EqualTo(1));
                 Assert.That(feedbackCount, Is.EqualTo(1));
+                Assert.That(feedbackDirection, Is.EqualTo(Vector2.right));
                 Assert.That(controller.State, Is.EqualTo(HammerMotionState.Orbiting));
             }
             finally
             {
                 DamageFeedback.HammerHit -= onFeedback;
+                Object.DestroyImmediate(enemy);
+                Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
+        public void HammerContactRelay_ForwardsTriggerContactToDamageReceiver()
+        {
+            var player = new GameObject("HammerContactRelayPlayerTest");
+            var hammer = new GameObject("HammerContactRelayHammerTest");
+            var enemy = new GameObject("HammerContactRelayEnemyTest");
+            try
+            {
+                hammer.transform.SetParent(player.transform);
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var relay = hammer.AddComponent<HammerContactRelay>();
+                relay.Configure(controller, HammerContactPart.Hammer);
+                var receiver = enemy.AddComponent<TestDamageReceiver>();
+                var hitbox = enemy.AddComponent<CircleCollider2D>();
+
+                typeof(HammerContactRelay)
+                    .GetMethod("OnTriggerEnter2D", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(relay, new object[] { hitbox });
+
+                Assert.That(receiver.HitCount, Is.EqualTo(1));
+            }
+            finally
+            {
                 Object.DestroyImmediate(enemy);
                 Object.DestroyImmediate(player);
             }
@@ -310,6 +388,90 @@ namespace HammerGame.Player.Tests
             Assert.That(fuse.Tick(4f), Is.True);
             Assert.That(fuse.IsArmed, Is.False);
             Assert.That(fuse.RemainingSeconds, Is.Zero);
+        }
+
+        [Test]
+        public void FuseTimer_RecoversWhileArmedWithoutExceedingMaximum()
+        {
+            var fuse = new HammerFuseTimer(10f);
+
+            fuse.Tick(4f);
+            fuse.Recover(2f, 10f);
+            Assert.That(fuse.RemainingSeconds, Is.EqualTo(8f));
+
+            fuse.Recover(5f, 10f);
+            Assert.That(fuse.RemainingSeconds, Is.EqualTo(10f));
+
+            fuse.Disarm();
+            fuse.Recover(2f, 10f);
+            Assert.That(fuse.RemainingSeconds, Is.EqualTo(10f));
+        }
+
+        [Test]
+        public void EnemyDefeat_RecoversOrbitingHammerFuse()
+        {
+            var player = new GameObject("FuseRecoveryPlayerTest");
+            GameRunKillCounter.BeginRun();
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                var fuse = (HammerFuseTimer)typeof(HammerOrbitThrowController)
+                    .GetField("fuseTimer", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(controller);
+                fuse.Tick(4f);
+
+                GameRunKillCounter.RecordEnemyDefeated();
+
+                Assert.That(controller.RemainingFuseSeconds, Is.EqualTo(8f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+                GameRunKillCounter.BeginRun();
+            }
+        }
+
+        [Test]
+        public void EnemyDefeats_KeepIncreasingOrbitSpinSpeedUntilMaximum()
+        {
+            var player = new GameObject("DefeatSpinIncreasePlayerTest");
+            GameRunKillCounter.BeginRun();
+            try
+            {
+                var controller = player.AddComponent<HammerOrbitThrowController>();
+                SetField(controller, "requiredDefeatsForSpinIncrease", 1);
+
+                var initialSpeed = controller.SpinSpeed;
+                GameRunKillCounter.RecordEnemyDefeated();
+                var speedAfterOneDefeat = controller.SpinSpeed;
+                GameRunKillCounter.RecordEnemyDefeated();
+
+                Assert.That(speedAfterOneDefeat, Is.GreaterThan(initialSpeed));
+                Assert.That(controller.SpinSpeed, Is.GreaterThan(speedAfterOneDefeat));
+
+                for (var i = 0; i < 100; i++)
+                {
+                    GameRunKillCounter.RecordEnemyDefeated();
+                }
+
+                Assert.That(controller.SpinSpeed, Is.EqualTo(540f));
+
+                GameRunKillCounter.CommitStageClear();
+                Assert.That(controller.SpinSpeed, Is.EqualTo(initialSpeed),
+                    "ステージクリア時に初速へ戻る必要があります。");
+
+                GameRunKillCounter.RecordEnemyDefeated();
+                Assert.That(controller.SpinSpeed, Is.GreaterThan(initialSpeed));
+
+                GameRunKillCounter.ResetCurrentStage();
+                Assert.That(controller.SpinSpeed, Is.EqualTo(initialSpeed),
+                    "死亡時のステージ撃破数リセットで初速へ戻る必要があります。");
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+                GameRunKillCounter.BeginRun();
+            }
         }
 
         [Test]

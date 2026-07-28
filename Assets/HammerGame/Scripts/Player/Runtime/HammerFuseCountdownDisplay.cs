@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 namespace HammerGame.Player
 {
+    [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
     public sealed class HammerFuseCountdownDisplay : MonoBehaviour
     {
@@ -11,6 +12,10 @@ namespace HammerGame.Player
         private HammerOrbitThrowController controller;
         [SerializeField, Tooltip("爆発までの秒数を表示するTextです。位置はこのTextの親にあるRectTransformから変更できます。")]
         private Text countdownText;
+        [SerializeField, Tooltip("残り時間に合わせてfillAmountを変更する導火線画像です。")]
+        private Image fuseImage;
+        [SerializeField, Tooltip("導火線のfillAmountの右端に追従させる火のRectTransformです。")]
+        private RectTransform fireRect;
 
         [Header("表示")]
         [SerializeField, Tooltip("通常時の文字色です。")]
@@ -32,6 +37,7 @@ namespace HammerGame.Player
         private void Awake()
         {
             controller = controller != null ? controller : GetComponent<HammerOrbitThrowController>();
+            FindFuseVisuals();
         }
 
         private void Start()
@@ -44,7 +50,7 @@ namespace HammerGame.Player
             Refresh(true);
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             Refresh(false);
         }
@@ -59,12 +65,25 @@ namespace HammerGame.Player
 
         private void Refresh(bool force)
         {
-            if (controller == null || countdownText == null)
+            if (controller == null)
             {
                 return;
             }
 
+            if (fuseImage == null || fireRect == null)
+            {
+                FindFuseVisuals();
+            }
+
             var visible = controller.IsFuseArmed;
+            var fillAmount = Mathf.Clamp01(controller.RemainingFuseSeconds / controller.FuseDurationSeconds);
+            UpdateFuseVisual(fillAmount);
+
+            if (countdownText == null)
+            {
+                return;
+            }
+
             var seconds = Mathf.Max(0, Mathf.CeilToInt(controller.RemainingFuseSeconds));
             if (!force && visible == lastVisible && (!visible || seconds == lastDisplayedSeconds))
             {
@@ -80,6 +99,72 @@ namespace HammerGame.Player
 
             lastVisible = visible;
             lastDisplayedSeconds = seconds;
+        }
+
+        private void FindFuseVisuals()
+        {
+            var root = transform.parent != null ? transform.parent : transform.root;
+            var fuseTransform = FindDescendant(root, "doukasen");
+            var fireTransform = FindDescendant(root, "fire");
+            fuseImage = fuseImage != null
+                ? fuseImage
+                : fuseTransform != null ? fuseTransform.GetComponent<Image>() : null;
+            fireRect = fireRect != null
+                ? fireRect
+                : fireTransform as RectTransform;
+        }
+
+        private static Transform FindDescendant(Transform parent, string objectName)
+        {
+            foreach (Transform child in parent)
+            {
+                if (child.name == objectName)
+                {
+                    return child;
+                }
+
+                var result = FindDescendant(child, objectName);
+                if (result != null)
+                {
+                    return result;
+                }
+            }
+
+            return null;
+        }
+
+        private void UpdateFuseVisual(float fillAmount)
+        {
+            if (fuseImage == null)
+            {
+                return;
+            }
+
+            fuseImage.type = Image.Type.Filled;
+            fuseImage.fillMethod = Image.FillMethod.Horizontal;
+            fuseImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fuseImage.fillAmount = fillAmount;
+            if (fireRect == null)
+            {
+                return;
+            }
+
+            var fuseRect = fuseImage.rectTransform;
+            if (fireRect.parent == fuseRect.parent)
+            {
+                var position = fireRect.anchoredPosition;
+                position.x = fuseRect.anchoredPosition.x + Mathf.Lerp(fuseRect.rect.xMin, fuseRect.rect.xMax, fillAmount);
+                position.y = fuseRect.anchoredPosition.y;
+                fireRect.anchoredPosition = position;
+                return;
+            }
+
+            var edgePosition = new Vector3(
+                Mathf.Lerp(fuseRect.rect.xMin, fuseRect.rect.xMax, fillAmount),
+                fuseRect.rect.center.y);
+            var worldPosition = fuseRect.TransformPoint(edgePosition);
+            worldPosition.z = fireRect.position.z;
+            fireRect.position = worldPosition;
         }
 
         private void CreateDefaultDisplay()

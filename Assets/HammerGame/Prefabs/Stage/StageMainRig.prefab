@@ -141,6 +141,7 @@ MonoBehaviour:
   respawnSettings:
     delaySeconds: 0.3
     useCheckpoint: 1
+  playerDeathTimeScale: 0.1
   deathReasonText: {fileID: 0}
   deathReasonMessages:
     fallbackMessage: "\u6B7B\u4EA1\u7406\u7531\uFF1A\u539F\u56E0\u4E0D\u660E"

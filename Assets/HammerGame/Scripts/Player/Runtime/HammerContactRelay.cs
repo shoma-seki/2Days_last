@@ -24,19 +24,19 @@ namespace HammerGame.Player
 
         private void OnTriggerEnter2D(Collider2D other)
         {
-            Debug.Log(
-                $"[HammerContact] {contactPart} が {other.name} " +
-                $"(Layer: {LayerMask.LayerToName(other.gameObject.layer)}) とTrigger接触しました。",
-                this);
+            //Debug.Log(
+            //    $"[HammerContact] {contactPart} が {other.name} " +
+            //    $"(Layer: {LayerMask.LayerToName(other.gameObject.layer)}) とTrigger接触しました。",
+            //    this);
             controller?.HandleContact(contactPart, other, other.ClosestPoint(transform.position));
         }
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
-            Debug.Log(
-                $"[HammerContact] {contactPart} が {collision.collider.name} " +
-                $"(Layer: {LayerMask.LayerToName(collision.gameObject.layer)}) とCollision接触しました。",
-                this);
+            //Debug.Log(
+            //    $"[HammerContact] {contactPart} が {collision.collider.name} " +
+            //    $"(Layer: {LayerMask.LayerToName(collision.gameObject.layer)}) とCollision接触しました。",
+            //    this);
             var point = collision.contactCount > 0 ? collision.GetContact(0).point : (Vector2)transform.position;
             controller?.HandleContact(contactPart, collision.collider, point);
         }

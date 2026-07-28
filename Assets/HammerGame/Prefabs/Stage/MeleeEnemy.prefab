@@ -191,7 +191,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c67ac449f9376ca428d65ee6cea4c5b9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.Enemies.EnemyMeleeAttack2D
-  reach: 1
+  reach: 2.63
   radius: 0.7
   targetLayers:
     serializedVersion: 2
@@ -211,7 +211,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HammerGame.Stage::HammerGame.Stage.Enemies.EnemyBrain2D
   target: {fileID: 0}
   pursuitRange: 9
-  attackRange: 1
+  attackRange: 2.5
   minimumDistance: 2.5
   movementSpeed: 7
   obstacleLayers:
@@ -222,4 +222,10 @@ MonoBehaviour:
   maximumVisitedNodes: 384
   repathInterval: 0.3
   attack: {fileID: 6995048952017777708}
-  attackCooldown: 0.5
+  attackCooldown: 0.2
+  aimDuration: 0.5
+  attackImageDuration: 0.15
+  stateRenderer: {fileID: 0}
+  walkingSprite: {fileID: -3627996851158128741, guid: 03d9083b81f4e64419f9e0f9e0a9bba3, type: 3}
+  aimingSprite: {fileID: -4923354836624163507, guid: dbb3937ddc3017c48b51b09a5bd195ff, type: 3}
+  attackingSprite: {fileID: -745483115540307000, guid: b7fc0b33d3f19644ba69cf1d44a6938a, type: 3}

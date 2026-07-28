@@ -34,9 +34,9 @@ namespace HammerGame.Player
         private float orbitRadius = 1.5f;
         [SerializeField, Min(0f), Tooltip("周回開始時と、投擲から戻った直後の回転速度（度/秒）です。")]
         private float initialSpinSpeed = 90f;
-        [SerializeField, Min(1), Tooltip("ハンマーの回転速度が上がるために必要な、ラン中の累計敵撃破数です。")]
+        [SerializeField, Min(1), Tooltip("ハンマーの回転速度が1段階上がるごとに必要な、現在ステージの敵撃破数です。この撃破数ごとに上限まで繰り返し速度が上がり、死亡時とステージクリア時にリセットされます。")]
         private int requiredDefeatsForSpinIncrease = 3;
-        [SerializeField, Min(0f), Tooltip("必要撃破数に到達したときに増加する回転速度（度/秒）です。")]
+        [SerializeField, Min(0f), Tooltip("必要撃破数に到達するたびに増加する回転速度（度/秒）です。")]
         private float spinSpeedIncrease = 45f;
         [SerializeField, Min(0f), Tooltip("ハンマーの回転速度の上限です。")]
         private float maximumSpinSpeed = 540f;
@@ -86,9 +86,13 @@ namespace HammerGame.Player
         private string damageKind = "hammer";
 
         [Header("爆発")]
+        [SerializeField, Tooltip("有効な場合、手持ち中のハンマーの導火線が進み、時間切れで爆発します。タイトル画面などでは無効にしてください。")]
+        private bool enableHeldFuse = true;
         [SerializeField, InspectorName("爆発するまでの秒数"), Min(0.01f),
          Tooltip("投げていないハンマーが爆発し、プレイヤーが死亡するまでの時間（秒）です。カウントダウンUIにも反映されます。")]
         private float fuseDurationSeconds = 10f;
+        [SerializeField, Min(0f), Tooltip("敵を1体倒したときに、爆発までの残り時間を回復する秒数です。残り時間は爆発するまでの秒数を超えません。")]
+        private float fuseRecoverySecondsPerDefeat = 2f;
         [SerializeField, Min(0f), Tooltip("周回中のハンマーが壁に当たったとき、爆発までの残り時間から減らす秒数です。")]
         private float wallHitFusePenaltySeconds = 2f;
         [SerializeField, Min(0.01f), Tooltip("着地点の周囲にいる敵を倒す爆発の半径です。")]
@@ -138,14 +142,16 @@ namespace HammerGame.Player
         private bool keyboardThrowWasPressed;
         private Transform homingTarget;
         private IDamageReceiver homingTargetReceiver;
+        private System.Func<Vector2, bool> throwPermission;
 
         public HammerMotionState State => model?.State ?? HammerMotionState.Orbiting;
         public float OrbitRadius => Mathf.Max(0.01f, orbitRadius);
         public float SpinSpeed => model?.SpinSpeed ?? 0f;
         public float AccumulatedThrowDistanceBonus => model?.AccumulatedThrowDistanceBonus ?? 0f;
         public bool IsPowered => model != null && model.IsPowered;
+        public float FuseDurationSeconds => Mathf.Max(0.01f, fuseDurationSeconds);
         public float RemainingFuseSeconds => fuseTimer?.RemainingSeconds ?? Mathf.Max(0.01f, fuseDurationSeconds);
-        public bool IsFuseArmed => fuseTimer != null && fuseTimer.IsArmed && State == HammerMotionState.Orbiting;
+        public bool IsFuseArmed => enableHeldFuse && fuseTimer != null && fuseTimer.IsArmed && State == HammerMotionState.Orbiting;
 
         private Transform Anchor => orbitAnchor != null ? orbitAnchor : transform;
         private HammerThrowProfile ActiveProfile => useBossThrowProfile ? bossThrow : normalThrow;
@@ -176,20 +182,27 @@ namespace HammerGame.Player
             UpdateRotationAudio();
             UpdateTetherCollider();
             UpdateTetherRenderer();
+            UpdateVisualVisibility();
         }
 
         private void OnEnable()
         {
             EnsureRuntimeState();
+            GameRunKillCounter.EnemyDefeated += OnEnemyDefeated;
+            GameRunKillCounter.KillCountsChanged += RefreshSpinSpeedFromDefeats;
+            RefreshSpinSpeedFromDefeats();
             if (model.State != HammerMotionState.Orbiting)
             {
                 RestoreHammerToOrbit();
             }
             throwAction?.action.Enable();
+            UpdateVisualVisibility();
         }
 
         private void OnDisable()
         {
+            GameRunKillCounter.EnemyDefeated -= OnEnemyDefeated;
+            GameRunKillCounter.KillCountsChanged -= RefreshSpinSpeedFromDefeats;
             throwAction?.action.Disable();
             rotationAudioSource?.Stop();
             keyboardThrowWasPressed = false;
@@ -205,12 +218,14 @@ namespace HammerGame.Player
             {
                 RestoreHammerToOrbit();
             }
+
+            UpdateVisualVisibility();
         }
 
         private void Update()
         {
             EnsureRuntimeState();
-            if (model.State == HammerMotionState.Orbiting && fuseTimer.Tick(Time.deltaTime))
+            if (enableHeldFuse && model.State == HammerMotionState.Orbiting && fuseTimer.Tick(Time.deltaTime))
             {
                 DetonateHeldHammer();
                 return;
@@ -228,6 +243,7 @@ namespace HammerGame.Player
             // physics step. Following that pose here prevents the line from
             // visibly trailing the hammer between FixedUpdate calls.
             UpdateTetherRenderer();
+            UpdateVisualVisibility();
         }
 
         private void FixedUpdate()
@@ -235,8 +251,7 @@ namespace HammerGame.Player
             EnsureRuntimeState();
             if (model.State == HammerMotionState.Orbiting)
             {
-                var runDefeats = GameRunKillCounter.ConfirmedKills + GameRunKillCounter.CurrentStageKills;
-                model.SetSpeedIncreaseUnlocked(runDefeats >= requiredDefeatsForSpinIncrease);
+                RefreshSpinSpeedFromDefeats();
                 model.TickOrbit(Time.fixedDeltaTime);
                 UpdateOrbitPosition();
             }
@@ -254,6 +269,11 @@ namespace HammerGame.Player
             UpdateHammerSprite();
             UpdateRotationAudio();
             UpdateTetherCollider();
+
+            var currentSpinSpeed = model.State == HammerMotionState.Orbiting
+                ? model.SpinSpeed
+                : model.ThrowSpinSpeed;
+            Debug.Log($"ハンマーのスピード: {currentSpinSpeed:F1} 度/秒", this);
         }
 
         private void EnsureRuntimeState()
@@ -262,8 +282,33 @@ namespace HammerGame.Player
             fuseTimer ??= new HammerFuseTimer(fuseDurationSeconds);
         }
 
+        private void OnEnemyDefeated()
+        {
+            if (enableHeldFuse && model != null && model.State == HammerMotionState.Orbiting)
+            {
+                fuseTimer?.Recover(fuseRecoverySecondsPerDefeat, fuseDurationSeconds);
+            }
+        }
+
+        private void RefreshSpinSpeedFromDefeats()
+        {
+            if (model == null)
+            {
+                return;
+            }
+
+            var speedIncreaseLevel = GameRunKillCounter.CurrentStageKills /
+                Mathf.Max(1, requiredDefeatsForSpinIncrease);
+            model.SetSpeedIncreaseLevel(speedIncreaseLevel);
+        }
+
         public bool TryThrow(Vector2 direction)
         {
+            if (throwPermission != null && !throwPermission(Anchor.position))
+            {
+                return false;
+            }
+
             if (!model.StartThrow(direction, ActiveProfile))
             {
                 return false;
@@ -278,6 +323,11 @@ namespace HammerGame.Player
             RaiseThrowEvent(HammerThrowPhase.Started, Anchor.position);
             RaiseThrowEvent(HammerThrowPhase.Released, hammerBody.position);
             return true;
+        }
+
+        public void SetThrowPermission(System.Func<Vector2, bool> permission)
+        {
+            throwPermission = permission;
         }
 
         public void SetBossThrowProfile(bool enabled)
@@ -350,7 +400,7 @@ namespace HammerGame.Player
                     PlayEffect(rotationChangedClip);
                 }
 
-                if (model.State == HammerMotionState.Orbiting && shouldApplyHammerPenalty &&
+                if (enableHeldFuse && model.State == HammerMotionState.Orbiting && shouldApplyHammerPenalty &&
                     fuseTimer.Shorten(wallHitFusePenaltySeconds))
                 {
                     DetonateHeldHammer();
@@ -405,7 +455,8 @@ namespace HammerGame.Player
                 return true;
             }
 
-            var damage = new DamageInfo(baseDamage * model.DamageMultiplier, gameObject, point, GetImpactDirection(), damageKind);
+            var impactDirection = GetImpactDirection();
+            var damage = new DamageInfo(baseDamage * model.DamageMultiplier, gameObject, point, impactDirection, damageKind);
             var result = receiver.ReceiveDamage(damage);
             if (!result.Accepted)
             {
@@ -422,7 +473,7 @@ namespace HammerGame.Player
                 Mathf.Sqrt(result.AppliedAmount / Mathf.Max(baseDamage, 0.01f)),
                 0.75f,
                 1.5f);
-            DamageFeedback.RaiseHammerHit(point, feedbackStrength);
+            DamageFeedback.RaiseHammerHit(point, feedbackStrength, impactDirection);
 
             if (result.Defeated)
             {
@@ -473,7 +524,7 @@ namespace HammerGame.Player
 
             RaiseThrowEvent(HammerThrowPhase.Exploded, point);
             PlayEffect(explosionClip);
-            DamageExplosion(point);
+            DamageExplosion(point, model.ThrowDirection);
             SpawnExplosionEffect(point);
             explosionVisual?.Invoke(point);
             returnRoutine = StartCoroutine(ReturnToOrbit());
@@ -484,7 +535,7 @@ namespace HammerGame.Player
             var point = (Vector2)Anchor.position;
             RaiseThrowEvent(HammerThrowPhase.Exploded, point);
             PlayEffect(explosionClip);
-            DamageExplosion(point);
+            DamageExplosion(point, GetImpactDirection());
             SpawnExplosionEffect(point);
             explosionVisual?.Invoke(point);
 
@@ -507,7 +558,7 @@ namespace HammerGame.Player
             }
         }
 
-        private int DamageExplosion(Vector2 point)
+        private int DamageExplosion(Vector2 point, Vector2 hammerDirection)
         {
             var hitColliders = Physics2D.OverlapCircleAll(point, Mathf.Max(0.01f, explosionRadius), explosionTargetLayers);
             var damagedReceivers = new HashSet<IDamageReceiver>();
@@ -542,7 +593,7 @@ namespace HammerGame.Player
 
             if (defeatedCount > 0)
             {
-                DamageFeedback.RaiseHammerHit(point, 1.5f);
+                DamageFeedback.RaiseHammerHit(point, 1.5f, hammerDirection);
             }
 
             return defeatedCount;
@@ -591,6 +642,7 @@ namespace HammerGame.Player
             UpdateHammerSprite();
             UpdateTetherCollider();
             UpdateTetherRenderer();
+            UpdateVisualVisibility();
         }
 
         private void ResetFuse()
@@ -697,11 +749,29 @@ namespace HammerGame.Player
             var anchorPosition = (Vector2)Anchor.position;
             var end = (Vector2)hammerBody.transform.position;
             var start = Vector2.MoveTowards(anchorPosition, end, Mathf.Max(0f, tetherStartOffset));
-            tetherRenderer.enabled = model.State == HammerMotionState.Orbiting;
             tetherRenderer.useWorldSpace = true;
             tetherRenderer.positionCount = 2;
             tetherRenderer.SetPosition(0, start);
             tetherRenderer.SetPosition(1, end);
+        }
+
+        private void UpdateVisualVisibility()
+        {
+            var playerCanMove = isActiveAndEnabled && movement != null && movement.isActiveAndEnabled;
+            if (playerCanMove)
+            {
+                playerLife = playerLife != null ? playerLife : GetComponent<PlayerLifeRespawnBridge>();
+                playerCanMove = playerLife == null || playerLife.LifeCycle.IsAlive;
+            }
+
+            if (hammerRenderer != null)
+            {
+                hammerRenderer.enabled = playerCanMove;
+            }
+            if (tetherRenderer != null)
+            {
+                tetherRenderer.enabled = playerCanMove && model != null && model.State == HammerMotionState.Orbiting;
+            }
         }
 
         private void UpdateTetherCollider()
@@ -766,6 +836,7 @@ namespace HammerGame.Player
             requiredDefeatsForSpinIncrease = Mathf.Max(1, requiredDefeatsForSpinIncrease);
             spinSpeedIncrease = Mathf.Max(0f, spinSpeedIncrease);
             fuseDurationSeconds = Mathf.Max(0.01f, fuseDurationSeconds);
+            fuseRecoverySecondsPerDefeat = Mathf.Max(0f, fuseRecoverySecondsPerDefeat);
             wallHitFusePenaltySeconds = Mathf.Max(0f, wallHitFusePenaltySeconds);
             explosionRadius = Mathf.Max(0.01f, explosionRadius);
             spriteSwitchSpinSpeed = Mathf.Max(0f, spriteSwitchSpinSpeed);

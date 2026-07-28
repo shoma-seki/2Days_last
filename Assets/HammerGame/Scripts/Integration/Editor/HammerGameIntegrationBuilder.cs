@@ -2,7 +2,6 @@ using System.IO;
 using System.Linq;
 using HammerGame.Camera.Editor;
 using HammerGame.Camera.Follow;
-using HammerGame.Camera.Prediction;
 using HammerGame.Core.Events;
 using HammerGame.Core.Flow;
 using HammerGame.Integration;
@@ -88,7 +87,7 @@ namespace HammerGame.Integration.Editor
 
                 ConfigurePlayerPrefab(inputThrows, deaths, respawns, stageState);
                 ConfigureStageAssets();
-                ConfigureCameraPrefab(inputThrows, directedThrows, deaths, respawns);
+                ConfigureCameraPrefab(directedThrows, deaths, respawns);
                 BuildGameScene(inputThrows, directedThrows, transitions, deaths, respawns, stageState);
                 BuildTitleScene(inputThrows);
                 BuildClearScene();
@@ -203,7 +202,6 @@ namespace HammerGame.Integration.Editor
         }
 
         private static void ConfigureCameraPrefab(
-            HammerThrowEventChannel inputThrows,
             HammerThrowEventChannel directedThrows,
             PlayerDeathEventChannel deaths,
             RespawnEventChannel respawns)
@@ -216,9 +214,6 @@ namespace HammerGame.Integration.Editor
                 Set(rig, "hammerThrowEvents", directedThrows);
                 Set(rig, "playerDeathEvents", deaths);
                 Set(rig, "respawnEvents", respawns);
-                var crosshair = root.GetComponentInChildren<LandingCrosshair2D>(true);
-                Set(crosshair, "hammerThrowEvents", inputThrows);
-                Set(crosshair, "correctedThrowEvents", directedThrows);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally
@@ -250,9 +245,7 @@ namespace HammerGame.Integration.Editor
 
             var player = playerRig.GetComponentInChildren<PlayerMovement2D>(true).transform;
             player.position = new Vector3(-6f, -2f, 0f);
-            var playerBody = player.GetComponent<Rigidbody2D>();
             var hammer = playerRig.transform.Find("Hammer");
-            var hammerBody = hammer.GetComponent<Rigidbody2D>();
             var life = player.GetComponent<PlayerLifeRespawnBridge>();
 
             var progression = stageRig.GetComponent<StageProgressionController>();
@@ -266,16 +259,10 @@ namespace HammerGame.Integration.Editor
 
             var cameraController = cameraRig.GetComponent<CameraRig2D>();
             Set(cameraController, "playerTarget", player);
-            Set(cameraController, "playerBody", playerBody);
             Set(cameraController, "hammerTargetOverride", hammer);
             Set(cameraController, "hammerThrowEvents", directedThrows);
             Set(cameraController, "playerDeathEvents", deaths);
             Set(cameraController, "respawnEvents", respawns);
-            var crosshair = cameraRig.GetComponentInChildren<LandingCrosshair2D>(true);
-            Set(crosshair, "hammerThrowEvents", inputThrows);
-            Set(crosshair, "correctedThrowEvents", directedThrows);
-            Set(crosshair, "hammerBodyOverride", hammerBody);
-
             var mainCamera = cameraRig.GetComponentInChildren<UnityEngine.Camera>(true);
             mainCamera.tag = "MainCamera";
             mainCamera.orthographicSize = 6f;
@@ -301,6 +288,7 @@ namespace HammerGame.Integration.Editor
             scene.name = "TitleScene";
             var root = new GameObject("TitleRoot");
             var playerRig = InstantiatePrefab("Assets/HammerGame/Prefabs/Player/PlayerRig.prefab", root.transform, "TitlePlayerRig");
+            Set(playerRig.GetComponentInChildren<HammerOrbitThrowController>(true), "enableHeldFuse", false);
             var player = playerRig.GetComponentInChildren<PlayerMovement2D>(true).transform;
             player.position = new Vector3(-3f, -1.5f, 0f);
 

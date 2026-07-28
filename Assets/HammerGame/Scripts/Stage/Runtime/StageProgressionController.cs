@@ -49,7 +49,7 @@ namespace HammerGame.Stage
         [SerializeField, Tooltip("死亡後の再読み込み待ち時間とチェックポイント利用設定です。")]
         private RespawnSettings respawnSettings = new RespawnSettings();
         [SerializeField, Min(0f), Tooltip("死亡理由メッセージの表示中に使用するTime Scaleです。0で完全停止します。")]
-        private float playerDeathTimeScale;
+        private float playerDeathTimeScale = 0.1f;
 
         [Header("死亡理由表示")]
         [SerializeField, Tooltip("死亡理由を表示するTextです。未設定の場合は実行時に自動生成します。")]
@@ -95,6 +95,7 @@ namespace HammerGame.Stage
         private readonly List<EnemyHealthReceiver> trackedStandardEnemies = new List<EnemyHealthReceiver>();
         private readonly HashSet<EnemyHealthReceiver> defeatedStandardEnemies = new HashSet<EnemyHealthReceiver>();
         private bool transitioning;
+        private bool restartRequestedDuringTransition;
         private bool stageClearRaised;
         private bool gameplayPaused;
         private float timeScaleBeforePause = 1f;
@@ -237,6 +238,7 @@ namespace HammerGame.Stage
             SetGameplayPaused(true, playerDeathTimeScale);
             if (transitioning)
             {
+                restartRequestedDuringTransition = true;
                 return;
             }
 
@@ -303,6 +305,8 @@ namespace HammerGame.Stage
             if (target.ContentPrefab != null)
             {
                 loadedContent = Instantiate(target.ContentPrefab, contentParent != null ? contentParent : transform);
+                var layoutAnchors = loadedContent.GetComponentInChildren<StageLayoutAnchors>(true);
+                layoutAnchors?.AlignStageToWorldOrigin(loadedContent.transform);
             }
 
             ApplyStage(target);
@@ -322,6 +326,14 @@ namespace HammerGame.Stage
             transitioning = false;
             RaiseTransition(fromStageId, target.StageId, StageTransitionPhase.Completed);
             stageLoaded.Invoke();
+
+            if (restartRequestedDuringTransition)
+            {
+                restartRequestedDuringTransition = false;
+                RestartCurrentStage();
+                yield break;
+            }
+
             TryCompleteStage();
         }
 
@@ -611,7 +623,12 @@ namespace HammerGame.Stage
             {
                 if (paused)
                 {
-                    Time.timeScale = Mathf.Max(0f, pausedTimeScale);
+                    var clampedTimeScale = Mathf.Max(0f, pausedTimeScale);
+                    Time.timeScale = clampedTimeScale;
+                    if (clampedTimeScale <= 0f)
+                    {
+                        PauseEnemyBrains();
+                    }
                 }
                 return;
             }
@@ -639,17 +656,9 @@ namespace HammerGame.Stage
                     pausedHammer.enabled = false;
                 }
 
-                pausedEnemyBrains.Clear();
-                if (loadedContent != null)
+                if (Time.timeScale <= 0f)
                 {
-                    foreach (var brain in loadedContent.GetComponentsInChildren<EnemyBrain2D>(true))
-                    {
-                        if (brain.enabled)
-                        {
-                            brain.enabled = false;
-                            pausedEnemyBrains.Add(brain);
-                        }
-                    }
+                    PauseEnemyBrains();
                 }
                 return;
             }
@@ -673,6 +682,23 @@ namespace HammerGame.Stage
             pausedEnemyBrains.Clear();
             pausedMovement = null;
             pausedHammer = null;
+        }
+
+        private void PauseEnemyBrains()
+        {
+            if (loadedContent == null)
+            {
+                return;
+            }
+
+            foreach (var brain in loadedContent.GetComponentsInChildren<EnemyBrain2D>(true))
+            {
+                if (brain.enabled && !pausedEnemyBrains.Contains(brain))
+                {
+                    brain.enabled = false;
+                    pausedEnemyBrains.Add(brain);
+                }
+            }
         }
 
         private void ApplyStage(StageDefinition definition)

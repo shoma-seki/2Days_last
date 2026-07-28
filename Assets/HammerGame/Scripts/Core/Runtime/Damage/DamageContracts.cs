@@ -61,16 +61,20 @@ namespace HammerGame.Core.Damage
     /// <summary>Visual feedback requested after a hammer hit was actually accepted.</summary>
     public readonly struct HammerHitFeedback
     {
-        public HammerHitFeedback(Vector2 hitPoint, float strength = 1f)
+        public HammerHitFeedback(Vector2 hitPoint, float strength = 1f, Vector2 direction = default)
         {
             HitPoint = hitPoint;
             Strength = float.IsNaN(strength) || float.IsInfinity(strength)
                 ? 1f
                 : Mathf.Max(0f, strength);
+            Direction = direction.sqrMagnitude > Mathf.Epsilon
+                ? direction.normalized
+                : Vector2.down;
         }
 
         public Vector2 HitPoint { get; }
         public float Strength { get; }
+        public Vector2 Direction { get; }
     }
 
     /// <summary>Decouples hammer damage from camera and time effects.</summary>
@@ -78,9 +82,9 @@ namespace HammerGame.Core.Damage
     {
         public static event Action<HammerHitFeedback> HammerHit;
 
-        public static void RaiseHammerHit(Vector2 hitPoint, float strength = 1f)
+        public static void RaiseHammerHit(Vector2 hitPoint, float strength = 1f, Vector2 direction = default)
         {
-            HammerHit?.Invoke(new HammerHitFeedback(hitPoint, strength));
+            HammerHit?.Invoke(new HammerHitFeedback(hitPoint, strength, direction));
         }
     }
 }

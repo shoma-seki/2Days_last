@@ -149,12 +149,13 @@ namespace HammerGame.Stage.Editor
         {
             var root = new GameObject("Stage01Content");
             var anchors = root.AddComponent<StageLayoutAnchors>();
+            var stageOrigin = CreateMarker(root.transform, "StageOrigin", Vector2.zero, Color.green);
             var start = CreateMarker(root.transform, "PlayerStart", new Vector2(-6f, -2f), Color.cyan);
             var aimArea = CreateMarker(root.transform, "BossThrowArea", Vector2.zero, new Color(1f, 0.75f, 0.1f));
             var aimCollider = aimArea.AddComponent<BoxCollider2D>();
             aimCollider.isTrigger = true;
             aimCollider.size = new Vector2(24f, 24f);
-            anchors.Configure(start.transform, aimArea.transform, 12f);
+            anchors.Configure(start.transform, aimArea.transform, 12f, stageOrigin.transform);
 
             var route = new GameObject("RoutePlaceholder");
             route.transform.SetParent(root.transform, false);

@@ -36,6 +36,7 @@ namespace HammerGame.Integration
 
         private GUIStyle style;
         private bool visible;
+        private HammerOrbitThrowController permissionController;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureFeedbackExists()
@@ -60,11 +61,13 @@ namespace HammerGame.Integration
         private void Awake()
         {
             ResolveReferences();
+            BindThrowPermission();
         }
 
         private void Update()
         {
             ResolveReferences();
+            BindThrowPermission();
             var shouldShow = (visibleThrowArea != null || throwArea != null) && hammerController != null &&
                 ShouldShowPrompt(
                     IsInsideVisibleThrowArea(hammerController.transform.position),
@@ -80,6 +83,12 @@ namespace HammerGame.Integration
 
         private void OnDisable()
         {
+            if (permissionController != null)
+            {
+                permissionController.SetThrowPermission(null);
+                permissionController = null;
+            }
+
             visible = false;
             cameraRig?.SetBossThrowOpportunityFeedback(false);
         }
@@ -166,7 +175,23 @@ namespace HammerGame.Integration
         {
             return visibleThrowArea != null
                 ? visibleThrowArea.OverlapPoint(position)
-                : throwArea.IsInsideBossThrowArea(position);
+                : throwArea != null && throwArea.IsInsideBossThrowArea(position);
+        }
+
+        private void BindThrowPermission()
+        {
+            if (permissionController == hammerController)
+            {
+                return;
+            }
+
+            if (permissionController != null)
+            {
+                permissionController.SetThrowPermission(null);
+            }
+
+            permissionController = hammerController;
+            permissionController?.SetThrowPermission(IsInsideVisibleThrowArea);
         }
     }
 }

@@ -30,7 +30,7 @@ namespace HammerGame.Stage.Editor
 
     [CustomEditor(typeof(StageLayoutAnchors))]
     internal sealed class StageLayoutAnchorsEditor : JapaneseStageHelpEditor
-    { protected override string HelpText => "ステージ内のPlayer開始位置とボス向け投擲エリアを指定します。"; }
+    { protected override string HelpText => "ステージのワールド原点に合わせるアンカー、Player開始位置、ボス向け投擲エリアを指定します。"; }
 
     [CustomEditor(typeof(StageProgressionController))]
     internal sealed class StageProgressionControllerEditor : JapaneseStageHelpEditor

@@ -1,4 +1,5 @@
 using HammerGame.Core.Damage;
+using HammerGame.Core.Life;
 using HammerGame.Player;
 using HammerGame.Stage.Enemies;
 using NUnit.Framework;
@@ -127,6 +128,51 @@ namespace HammerGame.Stage.Tests
         }
 
         [Test]
+        public void StageLayoutAnchor_AlignsConfiguredPointToWorldOrigin()
+        {
+            var stage = new GameObject("StageAlignmentTest");
+            var origin = new GameObject("StageOrigin");
+            try
+            {
+                stage.transform.position = new Vector3(10f, 20f, 3f);
+                origin.transform.SetParent(stage.transform, false);
+                origin.transform.localPosition = new Vector3(2f, -5f, 0f);
+                var anchors = stage.AddComponent<StageLayoutAnchors>();
+                anchors.Configure(null, null, 0f, origin.transform);
+
+                anchors.AlignStageToWorldOrigin(stage.transform);
+
+                Assert.That(origin.transform.position.x, Is.Zero.Within(0.001f));
+                Assert.That(origin.transform.position.y, Is.Zero.Within(0.001f));
+                Assert.That(stage.transform.position.z, Is.EqualTo(3f).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(stage);
+            }
+        }
+
+        [Test]
+        public void StageLayoutAnchor_ResolvesUnassignedPlayerStartByName()
+        {
+            var stage = new GameObject("StagePlayerStartResolutionTest");
+            var start = new GameObject("PlayerStart");
+            try
+            {
+                start.transform.SetParent(stage.transform, false);
+                start.transform.localPosition = new Vector2(3f, -4f);
+                start.SetActive(false);
+                var anchors = stage.AddComponent<StageLayoutAnchors>();
+
+                Assert.That(anchors.PlayerStart, Is.EqualTo(new Vector2(3f, -4f)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(stage);
+            }
+        }
+
+        [Test]
         public void BossThrowArea_UsesBoxColliderShape()
         {
             var bridgeObject = new GameObject("BossThrowBridgeTest");
@@ -225,6 +271,63 @@ namespace HammerGame.Stage.Tests
         }
 
         [Test]
+        public void GameplayPause_DefaultDeathTimeScaleIsSlowMotion()
+        {
+            var gameObject = new GameObject("StageDeathTimeScaleTest");
+            try
+            {
+                var controller = gameObject.AddComponent<StageProgressionController>();
+                var playerDeathTimeScale = typeof(StageProgressionController)
+                    .GetField("playerDeathTimeScale", BindingFlags.Instance | BindingFlags.NonPublic);
+
+                Assert.That(playerDeathTimeScale, Is.Not.Null);
+                Assert.That((float)playerDeathTimeScale.GetValue(controller), Is.EqualTo(0.1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void GameplayPause_SlowMotionKeepsEnemySimulationEnabled()
+        {
+            var originalTimeScale = Time.timeScale;
+            var gameObject = new GameObject("StageSlowMotionTest");
+            var loadedContent = new GameObject("LoadedContent");
+            try
+            {
+                var controller = gameObject.AddComponent<StageProgressionController>();
+                var enemy = new GameObject("Enemy");
+                enemy.transform.SetParent(loadedContent.transform);
+                var enemyBrain = enemy.AddComponent<EnemyBrain2D>();
+                typeof(StageProgressionController)
+                    .GetField("loadedContent", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.SetValue(controller, loadedContent);
+                var setGameplayPaused = typeof(StageProgressionController)
+                    .GetMethod("SetGameplayPaused", BindingFlags.Instance | BindingFlags.NonPublic);
+
+                Assert.That(setGameplayPaused, Is.Not.Null);
+                setGameplayPaused.Invoke(controller, new object[] { true, 0.1f });
+
+                Assert.That(Time.timeScale, Is.EqualTo(0.1f));
+                Assert.That(enemyBrain.enabled, Is.True);
+
+                setGameplayPaused.Invoke(controller, new object[] { true, 0f });
+                Assert.That(enemyBrain.enabled, Is.False);
+
+                setGameplayPaused.Invoke(controller, new object[] { false, 0f });
+                Assert.That(enemyBrain.enabled, Is.True);
+            }
+            finally
+            {
+                Time.timeScale = originalTimeScale;
+                Object.DestroyImmediate(loadedContent);
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void GameplayPause_DoesNotRestoreTransientHitStopTimeScale()
         {
             var originalTimeScale = Time.timeScale;
@@ -245,6 +348,33 @@ namespace HammerGame.Stage.Tests
             finally
             {
                 Time.timeScale = originalTimeScale;
+                Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void PlayerDeath_DuringTransitionQueuesStageRestart()
+        {
+            var gameObject = new GameObject("StageDeathDuringTransitionTest");
+            try
+            {
+                var controller = gameObject.AddComponent<StageProgressionController>();
+                typeof(StageProgressionController)
+                    .GetField("transitioning", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.SetValue(controller, true);
+                var onPlayerDied = typeof(StageProgressionController)
+                    .GetMethod("OnPlayerDied", BindingFlags.Instance | BindingFlags.NonPublic);
+
+                Assert.That(onPlayerDied, Is.Not.Null);
+                onPlayerDied.Invoke(controller, new object[] { new DeathContext("stage-test") });
+
+                var restartQueued = typeof(StageProgressionController)
+                    .GetField("restartRequestedDuringTransition", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.GetValue(controller);
+                Assert.That(restartQueued, Is.EqualTo(true));
+            }
+            finally
+            {
                 Object.DestroyImmediate(gameObject);
             }
         }
