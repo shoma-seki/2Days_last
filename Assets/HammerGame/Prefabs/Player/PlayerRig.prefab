@@ -690,9 +690,6 @@ MonoBehaviour:
   throwAction: {fileID: 0}
   orbitRadius: 2.5
   initialSpinSpeed: 90
-  requiredDefeatsForSpinIncrease: 3
-  spinSpeedIncrease: 45
-  maximumSpinSpeed: 400
   poweredDamageThreshold: 250
   normalHammerSprite: {fileID: 21300000, guid: bac5c073047e83540b37b2a253c453c9, type: 3}
   fastHammerSprite: {fileID: 2329152769209160131, guid: 74aaf59c61c0cf1488b445e1e615c249, type: 3}

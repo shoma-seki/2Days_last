@@ -1555,10 +1555,6 @@ PrefabInstance:
       value: 200
       objectReference: {fileID: 0}
     - target: {fileID: 6421403622838330336, guid: 3832813f58de6f34089df8c77813ce13, type: 3}
-      propertyPath: spinSpeedIncrease
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 6421403622838330336, guid: 3832813f58de6f34089df8c77813ce13, type: 3}
       propertyPath: fuseDurationSeconds
       value: 20
       objectReference: {fileID: 0}
@@ -1573,10 +1569,6 @@ PrefabInstance:
     - target: {fileID: 6421403622838330336, guid: 3832813f58de6f34089df8c77813ce13, type: 3}
       propertyPath: bossThrow.baseTravelSpeed
       value: 20
-      objectReference: {fileID: 0}
-    - target: {fileID: 6421403622838330336, guid: 3832813f58de6f34089df8c77813ce13, type: 3}
-      propertyPath: requiredDefeatsForSpinIncrease
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7099186237257069583, guid: 3832813f58de6f34089df8c77813ce13, type: 3}
       propertyPath: m_Name

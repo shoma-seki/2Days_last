@@ -11,23 +11,6 @@ namespace HammerGame.Player.Tests
     public sealed class HammerMotionModelTests
     {
         [Test]
-        public void Orbit_IncreasesSpeedAfterDefeatRequirementAndCapsAtMaximum()
-        {
-            var model = new HammerMotionModel(100f, 150f, 200f, 175f);
-
-            model.TickOrbit(10f);
-            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
-            Assert.That(model.DamageMultiplier, Is.EqualTo(1f));
-
-            model.SetSpeedIncreaseUnlocked(true);
-            Assert.That(model.SpinSpeed, Is.EqualTo(200f));
-            Assert.That(model.DamageMultiplier, Is.EqualTo(2f));
-
-            model.SetSpeedIncreaseUnlocked(false);
-            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
-        }
-
-        [Test]
         public void HammerSprite_SwitchesAtConfiguredSpinSpeed()
         {
             var player = new GameObject("HammerSpriteSwitchTest");
@@ -46,7 +29,7 @@ namespace HammerGame.Player.Tests
                 InvokePrivate(controller, "UpdateHammerSprite");
                 Assert.That(renderer.sprite, Is.SameAs(normalSprite));
 
-                GetModel(controller).SetSpeedIncreaseUnlocked(true);
+                SetField(controller, "model", new HammerMotionModel(150f, 175f));
                 InvokePrivate(controller, "UpdateHammerSprite");
                 Assert.That(renderer.sprite, Is.SameAs(fastSprite));
             }
@@ -62,7 +45,7 @@ namespace HammerGame.Player.Tests
         [Test]
         public void ObstacleContact_ReversesOrbitDirection()
         {
-            var model = new HammerMotionModel(90f, 0f, 90f, 999f);
+            var model = new HammerMotionModel(90f, 999f);
             model.TickOrbit(1f);
             var forwardAngle = model.OrbitAngleDegrees;
             Assert.That(model.OrbitFacingAngleDegrees, Is.EqualTo(180f));
@@ -78,7 +61,7 @@ namespace HammerGame.Player.Tests
         [Test]
         public void PlayerVelocityInertia_UsesDirectionAndStrengthWithoutReversingOrbit()
         {
-            var model = new HammerMotionModel(90f, 0f, 90f, 999f);
+            var model = new HammerMotionModel(90f, 999f);
 
             var slowingOffset = HammerOrbitInertia.CalculateAngularSpeedOffset(
                 Vector2.up, 0f, model.OrbitDirection, 1f, 1f, 180f);
@@ -98,7 +81,7 @@ namespace HammerGame.Player.Tests
         public void Throw_DistanceIsSpinScaledAndClampedThenLands()
         {
             var profile = CreateProfile(5f, 10f, 0.1f);
-            var model = new HammerMotionModel(100f, 0f, 100f, 50f);
+            var model = new HammerMotionModel(100f, 50f);
 
             Assert.That(model.StartThrow(Vector2.up, profile), Is.True);
             Assert.That(model.TargetDistance, Is.EqualTo(5f));
@@ -112,24 +95,10 @@ namespace HammerGame.Player.Tests
         }
 
         [Test]
-        public void Throw_ResetsSpinSpeedButKeepsChargedThrowPower()
-        {
-            var profile = CreateProfile(20f, 10f, 0.1f);
-            var model = new HammerMotionModel(100f, 100f, 300f, 150f);
-            model.SetSpeedIncreaseUnlocked(true);
-
-            Assert.That(model.StartThrow(Vector2.right, profile), Is.True);
-            Assert.That(model.SpinSpeed, Is.EqualTo(100f));
-            Assert.That(model.ThrowSpinSpeed, Is.EqualTo(200f));
-            Assert.That(model.TargetDistance, Is.EqualTo(20f));
-            Assert.That(model.DamageMultiplier, Is.EqualTo(2f));
-        }
-
-        [Test]
         public void Defeats_ExtendNextThrowAndBonusResetsWhenThrown()
         {
             var profile = CreateProfile(20f, 10f, 0.1f);
-            var model = new HammerMotionModel(100f, 0f, 100f, 999f);
+            var model = new HammerMotionModel(100f, 999f);
             model.AddDefeatDistanceBonus(2f);
             model.AddDefeatDistanceBonus(2f);
 

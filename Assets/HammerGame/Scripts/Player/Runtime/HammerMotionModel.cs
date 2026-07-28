@@ -59,15 +59,11 @@ namespace HammerGame.Player
     public sealed class HammerMotionModel
     {
         private readonly float initialSpinSpeed;
-        private readonly float spinSpeedIncrease;
-        private readonly float maximumSpinSpeed;
         private readonly float poweredThreshold;
 
-        public HammerMotionModel(float initialSpinSpeed, float spinSpeedIncrease, float maximumSpinSpeed, float poweredThreshold)
+        public HammerMotionModel(float initialSpinSpeed, float poweredThreshold)
         {
             this.initialSpinSpeed = Mathf.Max(0f, initialSpinSpeed);
-            this.spinSpeedIncrease = Mathf.Max(0f, spinSpeedIncrease);
-            this.maximumSpinSpeed = Mathf.Max(this.initialSpinSpeed, maximumSpinSpeed);
             this.poweredThreshold = Mathf.Max(0f, poweredThreshold);
             SpinSpeed = this.initialSpinSpeed;
             OrbitDirection = 1;
@@ -85,18 +81,8 @@ namespace HammerGame.Player
         public float TargetDistance { get; private set; }
         public float DistanceTravelled { get; private set; }
         public float AccumulatedThrowDistanceBonus { get; private set; }
-        public bool IsSpeedIncreaseUnlocked { get; private set; }
         public bool IsPowered => (State == HammerMotionState.Orbiting ? SpinSpeed : ThrowSpinSpeed) >= poweredThreshold;
         public float DamageMultiplier => IsPowered ? 2f : 1f;
-
-        public void SetSpeedIncreaseUnlocked(bool unlocked)
-        {
-            IsSpeedIncreaseUnlocked = unlocked;
-            if (State == HammerMotionState.Orbiting)
-            {
-                ResetSpinSpeed();
-            }
-        }
 
         public void TickOrbit(float deltaTime, float angularSpeedOffset = 0f)
         {
@@ -142,9 +128,7 @@ namespace HammerGame.Player
 
         public void ResetSpinSpeed()
         {
-            SpinSpeed = IsSpeedIncreaseUnlocked
-                ? Mathf.Min(maximumSpinSpeed, initialSpinSpeed + spinSpeedIncrease)
-                : initialSpinSpeed;
+            SpinSpeed = initialSpinSpeed;
         }
 
         public float TickFlight(float deltaTime, HammerThrowProfile profile)

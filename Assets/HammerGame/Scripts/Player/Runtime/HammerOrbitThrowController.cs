@@ -34,12 +34,6 @@ namespace HammerGame.Player
         private float orbitRadius = 1.5f;
         [SerializeField, Min(0f), Tooltip("周回開始時と、投擲から戻った直後の回転速度（度/秒）です。")]
         private float initialSpinSpeed = 90f;
-        [SerializeField, Min(1), Tooltip("ハンマーの回転速度が上がるために必要な、ラン中の累計敵撃破数です。")]
-        private int requiredDefeatsForSpinIncrease = 3;
-        [SerializeField, Min(0f), Tooltip("必要撃破数に到達したときに増加する回転速度（度/秒）です。")]
-        private float spinSpeedIncrease = 45f;
-        [SerializeField, Min(0f), Tooltip("ハンマーの回転速度の上限です。")]
-        private float maximumSpinSpeed = 540f;
         [SerializeField, Min(0f), Tooltip("強化攻撃になる回転速度です。この速度以上では基本ダメージが2倍になります。")]
         private float poweredDamageThreshold = 360f;
 
@@ -241,8 +235,6 @@ namespace HammerGame.Player
             EnsureRuntimeState();
             if (model.State == HammerMotionState.Orbiting)
             {
-                var runDefeats = GameRunKillCounter.ConfirmedKills + GameRunKillCounter.CurrentStageKills;
-                model.SetSpeedIncreaseUnlocked(runDefeats >= requiredDefeatsForSpinIncrease);
                 var inertiaAngularSpeed = HammerOrbitInertia.CalculateAngularSpeedOffset(
                     playerBody != null ? playerBody.linearVelocity : Vector2.zero,
                     model.OrbitAngleDegrees,
@@ -271,7 +263,7 @@ namespace HammerGame.Player
 
         private void EnsureRuntimeState()
         {
-            model ??= new HammerMotionModel(initialSpinSpeed, spinSpeedIncrease, maximumSpinSpeed, poweredDamageThreshold);
+            model ??= new HammerMotionModel(initialSpinSpeed, poweredDamageThreshold);
             fuseTimer ??= new HammerFuseTimer(fuseDurationSeconds);
         }
 
@@ -776,8 +768,6 @@ namespace HammerGame.Player
 
         private void OnValidate()
         {
-            requiredDefeatsForSpinIncrease = Mathf.Max(1, requiredDefeatsForSpinIncrease);
-            spinSpeedIncrease = Mathf.Max(0f, spinSpeedIncrease);
             fuseDurationSeconds = Mathf.Max(0.01f, fuseDurationSeconds);
             wallHitFusePenaltySeconds = Mathf.Max(0f, wallHitFusePenaltySeconds);
             explosionRadius = Mathf.Max(0.01f, explosionRadius);
